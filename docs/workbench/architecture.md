@@ -61,7 +61,7 @@
 | 媒体/浏览器 | 打开 URL、播放媒体、媒体控制 |
 | 系统 | 启动应用、锁屏/电源（后续） |
 
-实现上延续现有 `users` / `device_grants` 表与服务端 `canAccessDevice`，逐步把设备级 grant 扩展为服务/动作级 grant。任何新 WebSocket 都必须走 `authorizeWS`，并绑定 actor、device、kind。Node 本地 MCP 与本地 UI 的权限不能绕过服务端授权。
+实现上使用 `users.grants` 保存 `{deviceId, capabilities[]}`，作为唯一授权依据；`deviceIds` 仅由 grants 派生，用于旧控制台显示，不参与鉴权。有效能力：`device.view`、`terminal`、`agent`、`desktop`、`files`、`browser`、`media`。桌面权限不拆分查看/输入：能够查看即可输入；文件权限不拆分读写：拥有 `files` 即可进行文件操作。任何新 WebSocket 都必须走 `authorizeWS`，并绑定 actor、device、kind 与所需能力。Node 本地 MCP 与本地 UI 的权限不能绕过服务端授权。Owner 只能有一个，通过 `POST /api/users/{username}/transfer-owner` 转移；Owner 角色名保持 `admin`。
 
 ## 3. 协议
 

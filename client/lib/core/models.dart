@@ -221,3 +221,89 @@ class StoredSession {
   final String role;
   final String themeMode;
 }
+
+class DeviceGrant {
+  const DeviceGrant({required this.deviceId, required this.capabilities});
+
+  final String deviceId;
+  final List<String> capabilities;
+
+  factory DeviceGrant.fromJson(Map<String, dynamic> json) {
+    final caps = json['capabilities'];
+    return DeviceGrant(
+      deviceId: (json['deviceId'] as String?) ?? '',
+      capabilities: caps is List
+          ? caps.whereType<String>().toList(growable: false)
+          : const [],
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'deviceId': deviceId,
+    'capabilities': capabilities,
+  };
+}
+
+class UserAccount {
+  const UserAccount({
+    required this.id,
+    required this.username,
+    required this.role,
+    required this.deviceIds,
+    required this.grants,
+    this.expiresAt,
+    this.createdAt,
+  });
+
+  final int id;
+  final String username;
+  final String role;
+  final List<String> deviceIds;
+  final List<DeviceGrant> grants;
+  final DateTime? expiresAt;
+  final DateTime? createdAt;
+
+  bool get isOwner => role == 'admin';
+
+  factory UserAccount.fromJson(Map<String, dynamic> json) {
+    final rawDevices = json['deviceIds'];
+    final rawGrants = json['grants'];
+    DateTime? parseTime(dynamic raw) {
+      if (raw is! String || raw.isEmpty) return null;
+      final parsed = DateTime.tryParse(raw)?.toLocal();
+      if (parsed == null || parsed.year <= 1) return null;
+      return parsed;
+    }
+
+    return UserAccount(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      username: (json['username'] as String?) ?? '',
+      role: (json['role'] as String?) ?? 'operator',
+      deviceIds: rawDevices is List
+          ? rawDevices.whereType<String>().toList(growable: false)
+          : const [],
+      grants: rawGrants is List
+          ? rawGrants
+                .whereType<Map<String, dynamic>>()
+                .map(DeviceGrant.fromJson)
+                .toList(growable: false)
+          : const [],
+      expiresAt: parseTime(json['expiresAt']),
+      createdAt: parseTime(json['createdAt']),
+    );
+  }
+}
+
+class UserDraft {
+  const UserDraft({
+    required this.username,
+    required this.password,
+    required this.role,
+    required this.grants,
+  });
+
+  final String username;
+  final String password;
+  final String role;
+  final List<DeviceGrant> grants;
+}

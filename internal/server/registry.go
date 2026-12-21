@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,12 +75,13 @@ type ForwardPolicyRecord struct {
 
 // User is an operator account that can log into the console.
 type User struct {
-	ID        int64     `json:"id"`
-	Username  string    `json:"username"`
-	Role      string    `json:"role"`
-	DeviceIDs []string  `json:"deviceIds"`
-	ExpiresAt time.Time `json:"expiresAt,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID        int64         `json:"id"`
+	Username  string        `json:"username"`
+	Role      string        `json:"role"`
+	DeviceIDs []string      `json:"deviceIds"`
+	Grants    []DeviceGrant `json:"grants"`
+	ExpiresAt time.Time     `json:"expiresAt,omitempty"`
+	CreatedAt time.Time     `json:"createdAt"`
 }
 
 // DeviceKey is a per-device credential. Token is only present on create.
@@ -152,7 +155,8 @@ CREATE TABLE IF NOT EXISTS users (
 	role          TEXT NOT NULL DEFAULT 'admin',
 	created_at    TEXT NOT NULL,
 	expires_at    TEXT NOT NULL DEFAULT '',
-	device_ids    TEXT NOT NULL DEFAULT '[]'
+	device_ids    TEXT NOT NULL DEFAULT '[]',
+	grants        TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS device_keys (
@@ -276,6 +280,10 @@ func NewRegistry(dataDir string) (*Registry, error) {
 		return nil, err
 	}
 	if err := r.ensureColumn("users", "device_ids", "device_ids TEXT NOT NULL DEFAULT '[]'"); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if err := r.ensureColumn("users", "grants", "grants TEXT NOT NULL DEFAULT '[]'"); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -450,7 +458,69 @@ func (r *Registry) Close() error {
 	return r.db.Close()
 }
 
-// EnsureUser creates the initial operator account when it does not exist.
+// userSelectColumns lists the user columns in scanUser order.
+const userSelectColumns = "id, username, role, created_at, expires_at, device_ids, grants"
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanUser(scanner rowScanner) (User, error) {
+	var u User
+	var created, expires, deviceIDs, grants string
+	if err := scanner.Scan(&u.ID, &u.Username, &u.Role, &created, &expires, &deviceIDs, &grants); err != nil {
+		return User{}, err
+	}
+	u.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+	if expires != "" {
+		u.ExpiresAt, _ = time.Parse(time.RFC3339Nano, expires)
+	}
+	_ = json.Unmarshal([]byte(deviceIDs), &u.DeviceIDs)
+	_ = json.Unmarshal([]byte(grants), &u.Grants)
+	if u.DeviceIDs == nil {
+		u.DeviceIDs = []string{}
+	}
+	if u.Grants == nil {
+		u.Grants = []DeviceGrant{}
+	}
+	return u, nil
+}
+
+func (r *Registry) adminCountLocked() (int, error) {
+	var count int
+	err := r.db.QueryRow("SELECT COUNT(*) FROM users WHERE role = 'admin'").Scan(&count)
+	return count, err
+}
+
+func normalizeDeviceIDs(ids []string) []string {
+	seen := make(map[string]bool, len(ids))
+	out := make([]string, 0, len(ids))
+	for _, raw := range ids {
+		id := strings.TrimSpace(raw)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	if out == nil {
+		out = []string{}
+	}
+	return out
+}
+
+func deviceIDsFromGrants(grants []DeviceGrant) []string {
+	ids := make([]string, 0, len(grants))
+	for _, grant := range grants {
+		if grant.DeviceID != "" && grant.DeviceID != "*" {
+			ids = append(ids, grant.DeviceID)
+		}
+	}
+	return normalizeDeviceIDs(ids)
+}
+
+// EnsureUser creates the initial owner account when no owner exists yet.
 func (r *Registry) EnsureUser(username, password, role string) error {
 	if username == "" || password == "" {
 		return errors.New("username and password are required")
@@ -468,7 +538,16 @@ func (r *Registry) EnsureUser(username, password, role string) error {
 	if count > 0 {
 		return nil
 	}
-	_, err = r.db.Exec("INSERT INTO users (username, password_hash, role, created_at, expires_at, device_ids) VALUES (?, ?, ?, ?, '', '[]')",
+	if role == "admin" {
+		admins, err := r.adminCountLocked()
+		if err != nil {
+			return err
+		}
+		if admins > 0 {
+			return nil
+		}
+	}
+	_, err = r.db.Exec("INSERT INTO users (username, password_hash, role, created_at, expires_at, device_ids, grants) VALUES (?, ?, ?, ?, '', '[]', '[]')",
 		username, string(hash), role, time.Now().Format(time.RFC3339Nano))
 	return err
 }
@@ -478,9 +557,9 @@ func (r *Registry) ValidateUser(username, password string) (User, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var u User
-	var hash, expires, deviceIDs string
-	if err := r.db.QueryRow("SELECT id, username, role, password_hash, expires_at, device_ids FROM users WHERE username = ?", username).
-		Scan(&u.ID, &u.Username, &u.Role, &hash, &expires, &deviceIDs); err != nil {
+	var hash, expires, deviceIDs, grants string
+	if err := r.db.QueryRow("SELECT id, username, role, password_hash, expires_at, device_ids, grants FROM users WHERE username = ?", username).
+		Scan(&u.ID, &u.Username, &u.Role, &hash, &expires, &deviceIDs, &grants); err != nil {
 		return User{}, errors.New("invalid credentials")
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
@@ -494,6 +573,13 @@ func (r *Registry) ValidateUser(username, password string) (User, error) {
 		u.ExpiresAt = expiresTime
 	}
 	_ = json.Unmarshal([]byte(deviceIDs), &u.DeviceIDs)
+	_ = json.Unmarshal([]byte(grants), &u.Grants)
+	if u.DeviceIDs == nil {
+		u.DeviceIDs = []string{}
+	}
+	if u.Grants == nil {
+		u.Grants = []DeviceGrant{}
+	}
 	return u, nil
 }
 
@@ -504,63 +590,82 @@ func (r *Registry) GetUser(username string) (User, error) {
 }
 
 func (r *Registry) getUserLocked(username string) (User, error) {
-	var u User
-	var created, expires, deviceIDs string
-	err := r.db.QueryRow("SELECT id, username, role, created_at, expires_at, device_ids FROM users WHERE username = ?", username).
-		Scan(&u.ID, &u.Username, &u.Role, &created, &expires, &deviceIDs)
+	row := r.db.QueryRow("SELECT "+userSelectColumns+" FROM users WHERE username = ?", username)
+	u, err := scanUser(row)
 	if err != nil {
 		return User{}, err
 	}
-	u.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
-	if expires != "" {
-		u.ExpiresAt, _ = time.Parse(time.RFC3339Nano, expires)
-	}
-	_ = json.Unmarshal([]byte(deviceIDs), &u.DeviceIDs)
 	return u, nil
 }
 
 func (r *Registry) ListUsers() []User {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	rows, err := r.db.Query("SELECT id, username, role, created_at, expires_at, device_ids FROM users ORDER BY username COLLATE NOCASE")
+	rows, err := r.db.Query("SELECT " + userSelectColumns + " FROM users ORDER BY username COLLATE NOCASE")
 	if err != nil {
 		return []User{}
 	}
 	defer func() { _ = rows.Close() }()
 	out := make([]User, 0)
 	for rows.Next() {
-		var u User
-		var created, expires, deviceIDs string
-		if err := rows.Scan(&u.ID, &u.Username, &u.Role, &created, &expires, &deviceIDs); err != nil {
+		u, err := scanUser(rows)
+		if err != nil {
 			continue
 		}
-		u.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
-		if expires != "" {
-			u.ExpiresAt, _ = time.Parse(time.RFC3339Nano, expires)
-		}
-		_ = json.Unmarshal([]byte(deviceIDs), &u.DeviceIDs)
 		out = append(out, u)
 	}
 	return out
 }
 
 func (r *Registry) CreateUser(username, password, role string, deviceIDs []string, expiresAt time.Time) error {
+	return r.CreateUserWithGrants(username, password, role, deviceIDs, nil, expiresAt)
+}
+
+// CreateUserWithGrants creates an operator or the first owner account.
+func (r *Registry) CreateUserWithGrants(username, password, role string, deviceIDs []string, grants []DeviceGrant, expiresAt time.Time) error {
 	if username == "" || password == "" {
 		return errors.New("username and password are required")
 	}
+	if role == "" {
+		role = "operator"
+	}
+	if role != "admin" && role != "operator" {
+		return errors.New("role must be admin or operator")
+	}
+	normalizedGrants, err := normalizeGrants(grants)
+	if err != nil {
+		return err
+	}
+	_ = deviceIDs // retained in the signature for callers; grants are authoritative.
+	normalizedDeviceIDs := deviceIDsFromGrants(normalizedGrants)
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return err
 	}
-	raw, _ := json.Marshal(deviceIDs)
+	rawDevices, _ := json.Marshal(normalizedDeviceIDs)
+	rawGrants, _ := json.Marshal(normalizedGrants)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_, err = r.db.Exec("INSERT INTO users (username, password_hash, role, created_at, expires_at, device_ids) VALUES (?, ?, ?, ?, ?, ?)",
-		username, string(hash), role, time.Now().Format(time.RFC3339Nano), formatTime(expiresAt), string(raw))
+	if role == "admin" {
+		admins, err := r.adminCountLocked()
+		if err != nil {
+			return err
+		}
+		if admins > 0 {
+			return errors.New("owner already exists; transfer ownership instead")
+		}
+	}
+	_, err = r.db.Exec("INSERT INTO users (username, password_hash, role, created_at, expires_at, device_ids, grants) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		username, string(hash), role, time.Now().Format(time.RFC3339Nano), formatTime(expiresAt), string(rawDevices), string(rawGrants))
 	return err
 }
 
 func (r *Registry) UpdateUser(username string, password *string, role *string, deviceIDs *[]string, expiresAt *time.Time) error {
+	return r.UpdateUserWithGrants(username, password, role, deviceIDs, nil, expiresAt)
+}
+
+// UpdateUserWithGrants updates an account. Nil pointers mean "leave unchanged".
+func (r *Registry) UpdateUserWithGrants(username string, password *string, role *string, deviceIDs *[]string, grants *[]DeviceGrant, expiresAt *time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	u, err := r.getUserLocked(username)
@@ -572,15 +677,33 @@ func (r *Registry) UpdateUser(username string, password *string, role *string, d
 			return errors.New("role must be admin or operator")
 		}
 		if u.Role == "admin" && *role != "admin" {
-			var admins int
-			if err := r.db.QueryRow("SELECT COUNT(*) FROM users WHERE role = 'admin'").Scan(&admins); err != nil {
+			admins, err := r.adminCountLocked()
+			if err != nil {
 				return err
 			}
 			if admins <= 1 {
 				return errors.New("cannot demote the last admin")
 			}
 		}
+		if u.Role != "admin" && *role == "admin" {
+			admins, err := r.adminCountLocked()
+			if err != nil {
+				return err
+			}
+			if admins > 0 {
+				return errors.New("owner already exists; transfer ownership instead")
+			}
+		}
 	}
+	newGrants := u.Grants
+	if grants != nil {
+		newGrants, err = normalizeGrants(*grants)
+		if err != nil {
+			return err
+		}
+	}
+	_ = deviceIDs // retained in the signature; grants are authoritative.
+	newDeviceIDs := deviceIDsFromGrants(newGrants)
 	newPasswordHash := ""
 	if password != nil {
 		hash, err := bcrypt.GenerateFromPassword([]byte(*password), bcrypt.DefaultCost)
@@ -592,29 +715,36 @@ func (r *Registry) UpdateUser(username string, password *string, role *string, d
 	if role == nil {
 		role = &u.Role
 	}
-	if deviceIDs == nil {
-		deviceIDs = &u.DeviceIDs
-	}
 	if expiresAt == nil {
-		// Nil means "leave the expiry unchanged". Clearing it is expressed as a
-		// pointer to the zero time by the caller.
 		expiresAt = &u.ExpiresAt
 	}
-	// Keep the stored hash when the password is unchanged.
-	var storedHash string
-	_ = r.db.QueryRow("SELECT password_hash FROM users WHERE username = ?", username).Scan(&storedHash)
 	if newPasswordHash == "" {
-		newPasswordHash = storedHash
+		newPasswordHash = ""
+		_ = r.db.QueryRow("SELECT password_hash FROM users WHERE username = ?", username).Scan(&newPasswordHash)
 	}
-	raw, _ := json.Marshal(*deviceIDs)
-	_, err = r.db.Exec("UPDATE users SET password_hash = ?, role = ?, expires_at = ?, device_ids = ? WHERE username = ?",
-		newPasswordHash, *role, formatTime(*expiresAt), string(raw), username)
+	rawDevices, _ := json.Marshal(newDeviceIDs)
+	rawGrants, _ := json.Marshal(newGrants)
+	_, err = r.db.Exec("UPDATE users SET password_hash = ?, role = ?, expires_at = ?, device_ids = ?, grants = ? WHERE username = ?",
+		newPasswordHash, *role, formatTime(*expiresAt), string(rawDevices), string(rawGrants), username)
 	return err
 }
 
 func (r *Registry) DeleteUser(username string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	u, err := r.getUserLocked(username)
+	if err != nil {
+		return errors.New("user not found")
+	}
+	if u.Role == "admin" {
+		admins, err := r.adminCountLocked()
+		if err != nil {
+			return err
+		}
+		if admins <= 1 {
+			return errors.New("cannot delete the last admin")
+		}
+	}
 	res, err := r.db.Exec("DELETE FROM users WHERE username = ?", username)
 	if err != nil {
 		return err
@@ -627,6 +757,36 @@ func (r *Registry) DeleteUser(username string) error {
 		return errors.New("user not found")
 	}
 	return nil
+}
+
+// TransferOwnerTo makes target the single admin owner and demotes the current
+// owner to operator in one transaction.
+func (r *Registry) TransferOwnerTo(target string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var owner string
+	if err := r.db.QueryRow("SELECT username FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").Scan(&owner); err != nil {
+		return errors.New("no owner account exists")
+	}
+	if owner == target {
+		return errors.New("target is already the owner")
+	}
+	if _, err := r.getUserLocked(target); err != nil {
+		return errors.New("user not found")
+	}
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE users SET role = 'operator' WHERE username = ?", owner); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if _, err := tx.Exec("UPDATE users SET role = 'admin' WHERE username = ?", target); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 func formatTime(t time.Time) string {
@@ -1212,10 +1372,6 @@ func (r *Registry) getLocked(id string) (Device, error) {
 		FROM devices
 		WHERE id = ?`, id)
 	return scanDevice(row)
-}
-
-type rowScanner interface {
-	Scan(dest ...any) error
 }
 
 func scanDevice(row rowScanner) (Device, error) {

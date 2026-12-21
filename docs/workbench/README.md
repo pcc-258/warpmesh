@@ -62,6 +62,7 @@
 
 ## 5. 文档索引
 
+- [实时进度 PROGRESS.md](../../PROGRESS.md)：当前阶段、已完成、下一步与非阻塞问题。
 - [architecture.md](architecture.md)：组件、协议、Agent、远程桌面、TURN、安全模型。
 - [implementation-plan.md](implementation-plan.md)：阶段、任务、验收与测试矩阵。
 - [decisions.md](decisions.md)：决策记录与后续待定项。

@@ -56,11 +56,23 @@ export interface Invite {
   createdAt: string;
 }
 
+export interface DeviceGrant {
+  deviceId: string;
+  capabilities: string[];
+}
+
+export const ALL_GRANT_CAPABILITIES = ["device.view", "terminal", "agent", "desktop", "files", "browser", "media"];
+
+export function grantsForDevices(deviceIds: string[]): DeviceGrant[] {
+  return deviceIds.map((deviceId) => ({ deviceId, capabilities: [...ALL_GRANT_CAPABILITIES] }));
+}
+
 export interface UserAccount {
   id: number;
   username: string;
   role: string;
   deviceIds: string[];
+  grants: DeviceGrant[];
   expiresAt?: string;
   createdAt: string;
 }
@@ -351,6 +363,7 @@ export function createUser(input: {
   password: string;
   role: string;
   deviceIds: string[];
+  grants: DeviceGrant[];
   expiresAt?: string;
 }): Promise<void> {
   return api<void>("/api/users", { method: "POST", body: JSON.stringify(input) });
@@ -360,6 +373,7 @@ export function updateUser(username: string, patch: {
   password?: string;
   role?: string;
   deviceIds?: string[];
+  grants?: DeviceGrant[];
   /** null clears the expiry; the server parses this as *time.Time. */
   expiresAt?: string | null;
 }): Promise<void> {

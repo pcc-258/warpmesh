@@ -62,18 +62,22 @@ func serverAutomationTools() []automationTool {
 		"portMin":      integerSchema(1, 65535),
 		"portMax":      integerSchema(1, 65535),
 	}, []string{"sourceDevice", "targetDevice", "portMin", "portMax"})
+	userGrant := objectSchema(map[string]any{
+		"deviceId":     stringSchema(),
+		"capabilities": arraySchema(stringSchema()),
+	}, []string{"deviceId", "capabilities"})
 	userCreate := objectSchema(map[string]any{
 		"username":  stringSchema(),
 		"password":  stringSchema(),
 		"role":      enumSchema("admin", "operator"),
-		"deviceIds": arraySchema(stringSchema()),
+		"grants":    arraySchema(userGrant),
 		"expiresAt": stringSchema(),
-	}, []string{"username", "password", "role", "deviceIds"})
+	}, []string{"username", "password", "role"})
 	userPatch := objectSchema(map[string]any{
 		"username":  stringSchema(),
 		"password":  stringSchema(),
 		"role":      enumSchema("admin", "operator"),
-		"deviceIds": arraySchema(stringSchema()),
+		"grants":    arraySchema(userGrant),
 		"expiresAt": map[string]any{"type": []string{"string", "null"}},
 	}, []string{"username"})
 	itemName := objectSchema(map[string]any{"name": stringSchema()}, []string{"name"})

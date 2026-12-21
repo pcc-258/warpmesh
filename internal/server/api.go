@@ -20,23 +20,15 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	devices := s.reg.List()
+	visible := make([]Device, 0, len(devices))
 	for i := range devices {
+		if !s.canAccessDevice(actor, devices[i].ID) {
+			continue
+		}
 		s.attachCapabilities(&devices[i])
+		visible = append(visible, devices[i])
 	}
-	if !s.isAdmin(actor) {
-		user, _ := s.actorInfo(actor)
-		allowed := make(map[string]bool)
-		for _, id := range user.DeviceIDs {
-			allowed[id] = true
-		}
-		filtered := make([]Device, 0)
-		for _, d := range devices {
-			if allowed[d.ID] {
-				filtered = append(filtered, d)
-			}
-		}
-		devices = filtered
-	}
+	devices = visible
 	writeJSON(w, http.StatusOK, devices)
 }
 
@@ -246,20 +238,13 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	devices := s.reg.List()
-	if !s.isAdmin(actor) {
-		user, _ := s.actorInfo(actor)
-		allowed := make(map[string]bool)
-		for _, id := range user.DeviceIDs {
-			allowed[id] = true
+	filtered := make([]Device, 0, len(devices))
+	for _, d := range devices {
+		if s.canAccessDevice(actor, d.ID) {
+			filtered = append(filtered, d)
 		}
-		filtered := make([]Device, 0)
-		for _, d := range devices {
-			if allowed[d.ID] {
-				filtered = append(filtered, d)
-			}
-		}
-		devices = filtered
 	}
+	devices = filtered
 	byOS := make(map[string]int)
 	online := 0
 	for _, d := range devices {

@@ -189,6 +189,97 @@ class ApiClient {
     return (ticket: ticket, protocol: protocol);
   }
 
+  Future<List<UserAccount>> listUsers() async {
+    final response = await _http
+        .get(_uri('/api/users'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final decoded = jsonDecode(response.body);
+    if (response.statusCode == 401) {
+      throw ApiException(_messageForStatus(401), statusCode: 401);
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String message = _messageForStatus(response.statusCode);
+      if (decoded is Map<String, dynamic> && decoded['error'] is String) {
+        message = decoded['error'] as String;
+      }
+      throw ApiException(message, statusCode: response.statusCode);
+    }
+    if (decoded is! List) throw const ApiException('用户列表格式无效');
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map(UserAccount.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<void> createUser({
+    required String username,
+    required String password,
+    required List<DeviceGrant> grants,
+  }) async {
+    final deviceIds = grants
+        .map((g) => g.deviceId)
+        .where((id) => id.isNotEmpty && id != '*')
+        .toList(growable: false);
+    final response = await _http
+        .post(
+          _uri('/api/users'),
+          headers: _headers(json: true),
+          body: jsonEncode({
+            'username': username,
+            'password': password,
+            'role': 'operator',
+            'deviceIds': deviceIds,
+            'grants': grants.map((g) => g.toJson()).toList(growable: false),
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    await _decodeJson(response);
+  }
+
+  Future<void> updateUser({
+    required String username,
+    String? password,
+    required List<DeviceGrant> grants,
+  }) async {
+    final deviceIds = grants
+        .map((g) => g.deviceId)
+        .where((id) => id.isNotEmpty && id != '*')
+        .toList(growable: false);
+    final body = <String, dynamic>{
+      'deviceIds': deviceIds,
+      'grants': grants.map((g) => g.toJson()).toList(growable: false),
+    };
+    if (password != null && password.isNotEmpty) body['password'] = password;
+    final response = await _http
+        .patch(
+          _uri('/api/users/${Uri.encodeComponent(username)}'),
+          headers: _headers(json: true),
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    await _decodeJson(response);
+  }
+
+  Future<void> deleteUser(String username) async {
+    final response = await _http
+        .delete(
+          _uri('/api/users/${Uri.encodeComponent(username)}'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 15));
+    await _decodeJson(response);
+  }
+
+  Future<void> transferOwner(String username) async {
+    final response = await _http
+        .post(
+          _uri('/api/users/${Uri.encodeComponent(username)}/transfer-owner'),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 15));
+    await _decodeJson(response);
+  }
+
   Future<Map<String, dynamic>> rtcConfig({String? deviceId}) async {
     final query = <String, String>{};
     if (deviceId != null && deviceId.isNotEmpty) query['device'] = deviceId;

@@ -38,10 +38,10 @@
 
 ### W3 权限模型增强
 
-- [ ] Owner 唯一性约束与转移流程。
-- [ ] 设备授权扩展为服务/动作级。
-- [ ] 管理端用户编辑 UI 支持细粒度授权。
-- [ ] 服务端测试覆盖越权访问。
+- [x] Owner 唯一性约束与转移流程。
+- [x] 设备授权扩展为服务/动作级。
+- [x] 管理端用户编辑 UI 支持细粒度授权。
+- [x] 服务端测试覆盖越权访问。
 - 验收：普通用户按授权访问指定设备指定能力；Owner 拥有全部能力。
 
 ### W4 远程桌面媒体
@@ -86,4 +86,6 @@
 - W0 文档与 Flutter 客户端工程已完成。
 - W1 后端与 Web 动态 ICE 配置已完成；W2 的协议、Node/Server Agent 会话后端、Flutter 登录/设备/Agent UI 已完成。
 - Go 侧新增 `/ws/agent` 路由测试、Node 进程会话测试、`/workbench/` 静态托管测试与 TURN 凭据测试；Go 测试保持通过。
-- 下一步：Flutter 真机/桌面端运行验证（arm64 SDK）、screen-media WebRTC 远程桌面、文件页与 VPS coturn 部署。
+- W3 已完成：唯一 Owner（`admin`）、`grants` 细粒度授权（`device.view/terminal/agent/desktop/files/browser/media`）、`/api/user-capabilities`、`POST /api/users/{username}/transfer-owner`、Flutter「账户」页与测试。
+- 用户已确认：权限不拆 view/input；不保留旧 `deviceIds` 兼容；先用第一版原型跑起来。
+- 下一步：W4 `screen-media` 远程桌面 WebRTC，以及继续 W5 文件页/VPS 部署。

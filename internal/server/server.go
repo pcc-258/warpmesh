@@ -297,6 +297,7 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/enroll", s.handleEnroll)
 	mux.HandleFunc("/api/users", s.handleUsers)
 	mux.HandleFunc("/api/users/", s.handleUserByUsername)
+	mux.HandleFunc("/api/user-capabilities", s.handleUserCapabilities)
 	mux.HandleFunc("/api/audit", s.handleAudit)
 	mux.HandleFunc("/api/node-config", s.handleNodeConfig)
 	mux.HandleFunc("/api/ws-ticket", s.handleWSTicket)
@@ -660,15 +661,42 @@ func (s *Server) canAccessDevice(actor, deviceID string) bool {
 	if !ok {
 		return false
 	}
-	if user.Role == "admin" {
-		return true
+	return user.HasAnyAccess(deviceID)
+}
+
+// canDeviceCapability enforces one fine-grained capability on one device.
+func (s *Server) canDeviceCapability(actor, deviceID, capability string) bool {
+	user, ok := s.actorInfo(actor)
+	if !ok {
+		return false
 	}
-	for _, id := range user.DeviceIDs {
-		if id == deviceID {
-			return true
-		}
+	return user.HasCapability(deviceID, capability)
+}
+
+func kindCapability(kind string) string {
+	switch kind {
+	case "terminal":
+		return CapTerminal
+	case "agent":
+		return CapAgent
+	case "desktop":
+		return CapDesktop
+	case "files":
+		return CapFiles
+	default:
+		return CapDeviceView
 	}
-	return false
+}
+
+// canAccessWS checks the capability required to open a WebSocket session.
+func (s *Server) canAccessWS(actor, deviceID, kind, op string) bool {
+	return s.canDeviceCapability(actor, deviceID, kindCapability(kind))
+}
+
+// canAccessKind is used when minting a short-lived WS ticket, before the
+// specific file operation query is known.
+func (s *Server) canAccessKind(actor, deviceID, kind string) bool {
+	return s.canDeviceCapability(actor, deviceID, kindCapability(kind))
 }
 
 func (s *Server) allowLoginAttempt(key string) bool {

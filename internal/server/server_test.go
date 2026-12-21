@@ -1362,7 +1362,7 @@ func TestFileManagerRejectsUngrantedDevice(t *testing.T) {
 	}
 
 	adminToken := login("admin", "secret")
-	createBody := []byte(`{"username":"operator1","password":"pw","role":"operator","deviceIds":["` + grantedID + `"]}`)
+	createBody := []byte(`{"username":"operator1","password":"pw","role":"operator","grants":[{"deviceId":"` + grantedID + `","capabilities":["device.view","terminal","agent","desktop","files","browser","media"]}]}`)
 	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/users", bytes.NewReader(createBody))
 	req.Header.Set("Authorization", "Bearer "+adminToken)
 	resp, err := http.DefaultClient.Do(req)
@@ -1714,7 +1714,7 @@ func TestUserDevicePermission(t *testing.T) {
 	}
 
 	adminToken := login("admin", "secret")
-	createBody := []byte(`{"username":"operator1","password":"pw","role":"operator","deviceIds":["dev-a"]}`)
+	createBody := []byte(`{"username":"operator1","password":"pw","role":"operator","grants":[{"deviceId":"dev-a","capabilities":["device.view","terminal","agent","desktop","files","browser","media"]}]}`)
 	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/users", bytes.NewReader(createBody))
 	req.Header.Set("Authorization", "Bearer "+adminToken)
 	resp, err := http.DefaultClient.Do(req)

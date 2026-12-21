@@ -34,6 +34,7 @@ import {
   deleteInvite,
   deleteUser,
   getAnalytics,
+  grantsForDevices,
   hasSession,
   listAudit,
   listDeviceKeys,
@@ -41,16 +42,17 @@ import {
   listForwardGrants,
   listForwardPolicies,
   listInvites,
-  listUsers,
   listNodeUpdates,
+  listUsers,
   login,
   logout,
+  optionalDate,
   revokeDeviceKey,
   rotateDeviceKey,
   setForwardPolicy,
   startNodeUpdate,
-  type AuditEntry,
   type AnalyticsData,
+  type AuditEntry,
   type ConnectionRecord,
   type Device,
   type DeviceKey,
@@ -59,7 +61,6 @@ import {
   type Invite,
   type NodeUpdateBuild,
   type UserAccount,
-  optionalDate,
   wsUrl,
 } from "./api";
 import {
@@ -919,6 +920,7 @@ function AccessPage({
         password: newPassword,
         role: newRole,
         deviceIds: newDevices,
+        grants: grantsForDevices(newDevices),
         expiresAt: newExpiry ? new Date(newExpiry).toISOString() : undefined,
       });
       await onUsersChanged();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, Download, Monitor, Search, TerminalSquare, X } from "lucide-react";
-import { createInvite, deleteDevice, deleteInvite, listNodeDownloads, optionalDate, setForwardPolicy, updateDevice, updateUser, type Device, type Invite, type NodeUpdateBuild, type UserAccount } from "./api";
+import { createInvite, deleteDevice, deleteInvite, grantsForDevices, listNodeDownloads, optionalDate, setForwardPolicy, updateDevice, updateUser, type Device, type Invite, type NodeUpdateBuild, type UserAccount } from "./api";
 import { enrollmentCommands, expiryPatch, filterDevices } from "./managementHelpers";
 
 export type ActionRequest = {
@@ -146,13 +146,13 @@ export function AccountEditor({ user, devices, onClose, onSaved }: { user: UserA
   const [role, setRole] = useState(user.role);
   const [password, setPassword] = useState("");
   const [expiry, setExpiry] = useState(optionalDate(user.expiresAt)?.slice(0, 10) ?? "");
-  const [selected, setSelected] = useState(user.deviceIds ?? []);
+  const [selected, setSelected] = useState((user.grants ?? []).map((grant) => grant.deviceId).filter((id) => id !== "*"));
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError("");
-    try { await updateUser(user.username, { role, deviceIds: selected, expiresAt: expiry === (optionalDate(user.expiresAt)?.slice(0, 10) ?? "") ? undefined : expiryPatch(expiry), ...(password ? { password } : {}) }); await onSaved(); onClose(); }
+    try { await updateUser(user.username, { role, deviceIds: selected, grants: grantsForDevices(selected), expiresAt: expiry === (optionalDate(user.expiresAt)?.slice(0, 10) ?? "") ? undefined : expiryPatch(expiry), ...(password ? { password } : {}) }); await onSaved(); onClose(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to save account."); }
     finally { setBusy(false); }
   };

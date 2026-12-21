@@ -54,18 +54,8 @@ func (s *Server) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 	}
 	connections := s.reg.ListConnections(graphStart, 5000)
 	traffic := s.reg.ListConnectionTraffic(graphStart, 50000)
-	allowed := map[string]bool(nil)
-	if !s.isAdmin(actor) {
-		user, found := s.actorInfo(actor)
-		allowed = make(map[string]bool)
-		if found {
-			for _, id := range user.DeviceIDs {
-				allowed[id] = true
-			}
-		}
-	}
 	visible := func(deviceID string) bool {
-		return allowed == nil || allowed[deviceID]
+		return s.canAccessDevice(actor, deviceID)
 	}
 	result := analyticsResponse{
 		Period:  period,
@@ -98,7 +88,7 @@ func (s *Server) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(result.Recent) < 25 {
-			if allowed != nil && connection.PeerDeviceID != "" && !visible(connection.PeerDeviceID) {
+			if !s.isAdmin(actor) && connection.PeerDeviceID != "" && !visible(connection.PeerDeviceID) {
 				connection.PeerDeviceID = ""
 				connection.PeerDeviceName = ""
 			}

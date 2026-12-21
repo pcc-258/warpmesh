@@ -111,11 +111,11 @@ func TestStatsRespectsDeviceAndAuditVisibility(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"operator", "unassigned"} {
-		devices := []string{}
+		grants := []DeviceGrant{}
 		if name == "operator" {
-			devices = append(devices, "visible")
+			grants = append(grants, DeviceGrant{DeviceID: "visible", Capabilities: []string{CapDeviceView, CapTerminal, CapFiles}})
 		}
-		if err := srv.reg.CreateUser(name, "secret", "operator", devices, time.Time{}); err != nil {
+		if err := srv.reg.CreateUserWithGrants(name, "secret", "operator", nil, grants, time.Time{}); err != nil {
 			t.Fatal(err)
 		}
 		srv.sessions[name] = sessionEntry{username: name, expiresAt: time.Now().Add(time.Hour)}

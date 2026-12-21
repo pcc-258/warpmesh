@@ -4,6 +4,19 @@ import '../core/app_controller.dart';
 import '../widgets/ui.dart';
 import 'devices_page.dart';
 import 'settings_page.dart';
+import 'users_page.dart';
+
+class _NavEntry {
+  const _NavEntry({
+    required this.icon,
+    required this.label,
+    required this.page,
+  });
+
+  final IconData icon;
+  final String label;
+  final Widget page;
+}
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.controller});
@@ -20,10 +33,28 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final pages = [
-      DevicesPage(controller: widget.controller),
-      SettingsPage(controller: widget.controller),
+    final isOwner = widget.controller.role == 'admin';
+    final entries = <_NavEntry>[
+      _NavEntry(
+        icon: Icons.devices_rounded,
+        label: '设备',
+        page: DevicesPage(controller: widget.controller),
+      ),
+      if (isOwner)
+        _NavEntry(
+          icon: Icons.group_rounded,
+          label: '账户',
+          page: UsersPage(controller: widget.controller),
+        ),
+      _NavEntry(
+        icon: Icons.tune_rounded,
+        label: '设置',
+        page: SettingsPage(controller: widget.controller),
+      ),
     ];
+    final index = _index.clamp(0, entries.length - 1);
+    final settingsIndex = entries.length - 1;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 880;
@@ -61,26 +92,23 @@ class _HomeShellState extends State<HomeShell> {
                             ],
                           ),
                         ),
-                        _NavItem(
-                          icon: Icons.devices_rounded,
-                          label: '设备',
-                          selected: _index == 0,
-                          onTap: () => setState(() => _index = 0),
-                        ),
-                        const SizedBox(height: 4),
-                        _NavItem(
-                          icon: Icons.tune_rounded,
-                          label: '设置',
-                          selected: _index == 1,
-                          onTap: () => setState(() => _index = 1),
-                        ),
+                        for (var i = 0; i < entries.length; i++) ...[
+                          _NavItem(
+                            icon: entries[i].icon,
+                            label: entries[i].label,
+                            selected: index == i,
+                            onTap: () => setState(() => _index = i),
+                          ),
+                          if (i != entries.length - 1)
+                            const SizedBox(height: 4),
+                        ],
                         const Spacer(),
                         Padding(
                           padding: const EdgeInsets.all(14),
                           child: SurfaceCard(
                             padding: const EdgeInsets.all(12),
                             radius: 14,
-                            onTap: () => setState(() => _index = 1),
+                            onTap: () => setState(() => _index = settingsIndex),
                             child: Row(
                               children: [
                                 CircleAvatar(
@@ -124,7 +152,9 @@ class _HomeShellState extends State<HomeShell> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        widget.controller.serverHost,
+                                        isOwner
+                                            ? 'Owner · ${widget.controller.serverHost}'
+                                            : widget.controller.serverHost,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -149,33 +179,42 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
                 Expanded(
-                  child: IndexedStack(index: _index, children: pages),
+                  child: IndexedStack(
+                    index: index,
+                    children: [for (final entry in entries) entry.page],
+                  ),
                 ),
               ],
             ),
           );
         }
         return Scaffold(
-          body: IndexedStack(index: _index, children: pages),
+          body: IndexedStack(
+            index: index,
+            children: [for (final entry in entries) entry.page],
+          ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _index,
+            selectedIndex: index,
             onDestinationSelected: (value) => setState(() => _index = value),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.devices_outlined),
-                selectedIcon: Icon(Icons.devices_rounded),
-                label: '设备',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.tune_outlined),
-                selectedIcon: Icon(Icons.tune_rounded),
-                label: '设置',
-              ),
+            destinations: [
+              for (var i = 0; i < entries.length; i++)
+                NavigationDestination(
+                  icon: Icon(_outlinedIcon(entries[i].icon)),
+                  selectedIcon: Icon(entries[i].icon),
+                  label: entries[i].label,
+                ),
             ],
           ),
         );
       },
     );
+  }
+
+  IconData _outlinedIcon(IconData icon) {
+    if (icon == Icons.devices_rounded) return Icons.devices_outlined;
+    if (icon == Icons.group_rounded) return Icons.group_outlined;
+    if (icon == Icons.tune_rounded) return Icons.tune_outlined;
+    return icon;
   }
 }
 

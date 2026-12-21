@@ -1,0 +1,120 @@
+# WarpMesh Workbench — 实时进度
+
+> **最后更新：** 2026-12-21 15:50 CST  
+> **当前分支：** `feat/workbench`  
+> **最新提交：** `8b9e5a0`（已同步 `main` 与 `origin/feat/workbench`）  
+> **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
+> **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
+
+---
+
+## 一眼看进度
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| W0 | 设计文档、Flutter 工程、工作分支 | ✅ 完成 |
+| W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ 后端完成，VPS 部署待做 |
+| W2 | Agent 网关、Flutter 登录/设备/Agent 页面 | ✅ 完成首版 |
+| W3 | 唯一 Owner、细粒度权限模型、用户管理 UI、越权测试 | ✅ 完成 |
+| W4 | `screen-media` 远程桌面 WebRTC | ⏳ 后端协议/服务端基础开始 |
+| W5 | 文件、浏览器/媒体、Flutter Web 部署、设置项 | ◐ 部分完成 |
+| W6 | 设备密钥/配对、E2EE、CLI token 安全 | ☐ 未开始 |
+
+图例：✅ 完成　⏳ 进行中　◐ 部分完成　☐ 未开始
+
+---
+
+## W3：权限模型增强（已完成）
+
+- ✅ Owner 唯一性约束与转移流程：`POST /api/users/{username}/transfer-owner`。
+- ✅ `User.Grants` 细粒度设备授权（`device.view`、`terminal`、`agent`、`desktop`、`files`、`browser`、`media`）。
+- ✅ 服务端权限检查接入设备列表、详情、统计、分析、WS ticket、终端、Agent、桌面、文件、RTC 配置。
+- ✅ 用户管理 API 支持 `grants`；新增 `/api/user-capabilities`。
+- ✅ Flutter 管理端新增「账户」页，支持新建/编辑用户、按设备能力勾选、删除、转移 Owner。
+- ✅ 服务端权限测试与 Flutter 模型测试通过。
+- ✅ 按用户确认不再兼容旧 `deviceIds` 权限语义：`grants` 是唯一授权依据；`deviceIds` 仅作为派生显示字段。
+- ✅ 权限合并：`desktop` 单项包含查看+输入；`files` 单项包含读写。
+
+**W3 已确认决策（用户回复）：**
+
+- Owner 角色名使用 `admin`，全系统只允许一个。
+- 不做旧 `deviceIds` 兼容；`grants: [{deviceId, capabilities: [...]}]` 是唯一授权依据。
+- 权限集合：`device.view`、`terminal`、`agent`、`desktop`、`files`、`browser`、`media`。
+- `desktop` 单项包含查看+输入；`files` 单项包含读写，不再拆分。
+- 用户管理 UI 先只做 Flutter 客户端；旧 React 控制台仅做过渡（已改为提交 grants）。
+
+---
+
+## 最近完成
+
+### 2026-12-21
+
+- 仓库从 `/Users/chencheng.peng/code/go/warpmesh` 剪切到当前工作区根目录 `/Users/chencheng.peng/multi-workspace`。
+- Flutter ARM64 SDK（3.50.3）安装到 `/Users/chencheng.peng/development/flutter_arm64`，并写入：
+  - `~/.zshrc`
+  - `~/.zprofile`
+  - `~/.bashrc`
+  - `~/.profile`
+- 提交 `96544e9`：
+  - `docs/workbench/` 设计文档。
+  - `/api/rtc-config`、`/api/node-rtc-config`、TURN 临时凭据。
+  - Node 动态拉取 ICE 配置。
+  - 移除 Node/Web 硬编码公共 STUN。
+  - Agent 协议、Node AgentAdapter（Shell / DSH / Codex 探测）、`/ws/agent`。
+  - `browser:open`、`media:play`。
+- 提交 `8b9e5a0`：
+  - `client/` Flutter 工程（Android / Windows / macOS / Linux / Web）。
+  - 登录、设备列表、设备详情、Agent 会话、设置页。
+  - Agent 页面接入 `/ws/agent` + WS ticket，流式输出。
+  - Go 服务端 `/workbench/` 静态托管（`-workbench-dir`）。
+  - 新增 Go 测试：Agent WebSocket 路由、Node 进程会话、TURN 凭据、Workbench 静态托管。
+- 验证结果：
+  - `go build ./cmd/server ./cmd/node` 通过。
+  - `go test ./...` 通过。
+  - `go test -race ./internal/server ./internal/node ./cmd/server` 通过。
+  - `flutter analyze`：0 issues。
+  - `flutter test`：全部通过。
+  - `flutter build web --release`：成功。
+
+---
+
+## 下一步（按顺序）
+
+1. W4：完成 `screen-media` 协议、服务端 WS/WebRTC 信令路由、Node 采集 helper 接口与 Pion 视频轨；Flutter `RTCVideoRenderer` 与输入通道。
+2. 继续 W5：Flutter 文件页、浏览器/媒体操作、Flutter Web 部署到 VPS（`/opt/warpmesh/workbench` + `-workbench-dir`）。
+3. W5：Flutter 文件页、浏览器/媒体操作、Flutter Web 部署到 VPS（`/opt/warpmesh/workbench` + `-workbench-dir`）。
+4. W1 部署：在 VPS `120.77.79.143` 安装 coturn，配置 3478/5349 与 relay 端口段。
+5. W6：设备密钥对/配对、应用层 E2EE、CLI token 从 query 迁移到 Header。
+
+---
+
+## 环境与已知限制
+
+- macOS 当前使用 CommandLineTools，缺少完整 Xcode；macOS 原生构建与 `flutter run -d macos` 待安装 Xcode 后验证。
+- Android SDK 未安装；APK 构建待 Android Studio/SDK 就绪后验证。
+- Windows/Linux 原生构建需在对应平台或 CI 上验证；Flutter Web 已在本机构建成功。
+- VPS `120.77.79.143` 目前只做过只读检查：Ubuntu 26.04 x86_64、2 vCPU、约 1.7 GiB RAM，现有 `warpmesh-server` 占用 `443/tcp`；未部署 coturn，未修改线上二进制。
+- Flutter Web 构建产物位于 `client/build/web`（未纳入 Git）。
+
+---
+
+## 非阻塞问题（可随时回复）
+
+第一版原型优先，暂不追加非阻塞决策；后续遇到会影响产品体验的分叉再列到此处。
+---
+
+## 常用验证命令
+
+```bash
+# Go
+cd /Users/chencheng.peng/multi-workspace
+go test ./...
+go test -race ./internal/server ./internal/node ./cmd/server
+
+# Flutter（PATH 已加入 Flutter ARM64 SDK）
+flutter analyze
+flutter test
+cd client && flutter build web --release
+```
+
+> 本文件会随每次里程碑推进和重要实现决策更新，作为实时查看入口。

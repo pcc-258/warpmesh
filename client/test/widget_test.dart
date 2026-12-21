@@ -34,6 +34,24 @@ void main() {
     expect(device.capabilityLabels, containsAll(['终端', 'Agent', '文件']));
   });
 
+  test('UserAccount parses grants and owner role', () {
+    final user = UserAccount.fromJson({
+      'id': 2,
+      'username': 'alice',
+      'role': 'operator',
+      'deviceIds': ['dev-1'],
+      'grants': [
+        {
+          'deviceId': 'dev-1',
+          'capabilities': ['device.view', 'agent', 'files.read'],
+        },
+      ],
+    });
+    expect(user.isOwner, isFalse);
+    expect(user.grants, hasLength(1));
+    expect(user.grants.first.capabilities, contains('agent'));
+  });
+
   testWidgets('Login screen renders modern brand and form', (tester) async {
     final controller = AppController();
     addTearDown(controller.dispose);

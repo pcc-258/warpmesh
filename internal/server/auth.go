@@ -118,8 +118,9 @@ func (s *Server) authorizeWS(w http.ResponseWriter, r *http.Request, kind string
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "invalid or expired ticket"})
 			return "", false
 		}
-		if !s.canAccessDevice(entry.actor, deviceID) {
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": "device not granted"})
+		if !s.canAccessWS(entry.actor, deviceID, kind, r.URL.Query().Get("op")) {
+			_ = s.reg.RecordAudit(entry.actor, "acl.denied", deviceID, kind)
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "device capability not granted"})
 			return "", false
 		}
 		// RFC 6455: if the client offered a subprotocol the server must select
@@ -133,8 +134,9 @@ func (s *Server) authorizeWS(w http.ResponseWriter, r *http.Request, kind string
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return "", false
 	}
-	if !s.canAccessDevice(actor, deviceID) {
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": "device not granted"})
+	if !s.canAccessWS(actor, deviceID, kind, r.URL.Query().Get("op")) {
+		_ = s.reg.RecordAudit(actor, "acl.denied", deviceID, kind)
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "device capability not granted"})
 		return "", false
 	}
 	return actor, true
@@ -167,8 +169,9 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "kind must be terminal, desktop, files or agent"})
 		return
 	}
-	if !s.canAccessDevice(actor, deviceID) {
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": "device not granted"})
+	if !s.canAccessKind(actor, deviceID, kind) {
+		_ = s.reg.RecordAudit(actor, "acl.denied", deviceID, "ticket:"+kind)
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "device capability not granted"})
 		return
 	}
 	ticket, err := s.tickets.issue(actor, deviceID, kind)
