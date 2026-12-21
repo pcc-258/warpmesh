@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 17:47 CST
+> **最后更新：** 2026-12-21 18:00 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** `113e594`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -75,6 +75,19 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:00 macOS 临时 App 与当前测试缺口
+
+- 已安装并运行临时 macOS 壳应用：`/Users/chencheng.peng/Applications/WarpMesh.app`（Swift WKWebView，加载 `https://warpmesh.duckdns.org/`，支持 Cmd+R 刷新、外链用浏览器打开）。
+- **这不是 Flutter 原生 macOS 构建**：本机只有 CommandLineTools，没有完整 Xcode 与 CocoaPods，`flutter build macos` 尚不能执行。
+- 已完成的验证：
+  - Go 单元/集成/race 测试、Flutter analyze/单元与组件测试、Flutter Web 构建与 VPS HTTPS 部署。
+  - VPS Linux 与 MacBook 节点在线，Agent/终端/文件协议探针通过，会话跨服务重启保持。
+- 尚未完整验证：
+  - Flutter 原生 macOS/Windows/Linux 构建与安装包。
+  - Android APK 实际构建、安装、系统安装器与 GitHub Release 自升级端到端流程（本机无 Android SDK；仓库尚无已发布 Release）。
+  - W4 原生屏幕采集/编码/输入、Flutter 媒体桌面视图。
+  - 文件上传、浏览器/媒体页面操作、多用户权限 UI 的完整端到端测试。
 
 ### 2026-12-21 17:46 会话持久化（服务器重启不掉登录）
 
