@@ -120,7 +120,7 @@
 
 - 复用现有文件 WebSocket 与 Node 文件根目录检查；后续增加断点续传、SHA-256 与上传大小限制。
 - 浏览器/媒体：Node 新增 `browser.open`、`media.play` RPC；媒体播放可在远端桌面中观看/收听，文件下载走现有文件通道。
-- Web UI：Flutter Web 构建产物由 Go 服务端托管（后续替换/并存于现有 React 控制台）；无桌面 VPS 通过浏览器访问。
+- Web UI：Flutter Web 构建产物由 Go 服务端 `/workbench/` 托管（`-workbench-dir` 指向构建目录；现有 React 控制台保留在根路径作为过渡）；无桌面 VPS 通过浏览器访问。
 - 剪贴板：v1 不实现，协议和 UI 入口预留。
 
 ## 4. 数据与配置

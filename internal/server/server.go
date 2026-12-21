@@ -30,6 +30,7 @@ type Config struct {
 	AdminToken    string
 	DataDir       string
 	WebFS         fs.FS
+	WorkbenchFS   fs.FS
 	AdminUser     string
 	AdminPassword string
 	NodeListen    string
@@ -317,6 +318,8 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/ws/file", s.handleFileWS)
 	mux.HandleFunc("/ws/files", s.handleFilesWS)
 	mux.HandleFunc("/ws/screen", s.handleScreenWS)
+	mux.HandleFunc("/workbench", s.handleWorkbenchRedirect)
+	mux.HandleFunc("/workbench/", s.handleWorkbench)
 	if includeNode {
 		mux.HandleFunc("/ws/screen-link", s.handleScreenLinkWS)
 	}

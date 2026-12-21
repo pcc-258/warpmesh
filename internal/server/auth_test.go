@@ -200,6 +200,21 @@ func TestWSTicketIsSingleUseAndBoundToResource(t *testing.T) {
 	if _, ok := srv.tickets.consume(t3.Ticket, "dev-d", "desktop"); ok {
 		t.Fatal("a ticket must not authorize a different session kind")
 	}
+
+	// Agent sessions use the same single-use, device-bound ticket mechanism.
+	agentRec := issue("dev-a", "agent")
+	if agentRec.Code != http.StatusOK {
+		t.Fatalf("agent ticket issue failed: %d %s", agentRec.Code, agentRec.Body.String())
+	}
+	var agentTicket struct {
+		Ticket string `json:"ticket"`
+	}
+	if err := json.Unmarshal(agentRec.Body.Bytes(), &agentTicket); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := srv.tickets.consume(agentTicket.Ticket, "dev-a", "agent"); !ok {
+		t.Fatal("a freshly issued agent ticket must be accepted")
+	}
 }
 
 // TestWSTicketRejectsBadRequests covers the ticket endpoint's validation.

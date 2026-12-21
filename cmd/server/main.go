@@ -53,6 +53,7 @@ func run() error {
 	keyTTL := flag.String("key-ttl", envOr("DEVICE_RELAY_KEY_TTL", "8760h"), "device key lifetime")
 	dataDir := flag.String("data-dir", envOr("DEVICE_RELAY_DATA_DIR", "./data"), "directory for persisted state")
 	nodeDir := flag.String("node-dir", envOrChain("WARPMESH_NODE_DIR", "DEVICE_RELAY_NODE_DIR", "/opt/warpmesh/nodes"), "directory containing downloadable node binaries")
+	workbenchDir := flag.String("workbench-dir", envOr("WARPMESH_WORKBENCH_DIR", ""), "optional directory containing the built Flutter web client")
 	updateService := flag.String("update-service", envOr("WARPMESH_NODE_UPDATE_SERVICE", ""), "systemd service name included in Node update tasks")
 	tlsCert := flag.String("tls-cert", os.Getenv("DEVICE_RELAY_TLS_CERT"), "optional TLS certificate file")
 	tlsKey := flag.String("tls-key", os.Getenv("DEVICE_RELAY_TLS_KEY"), "optional TLS private key file")
@@ -106,10 +107,19 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("embedded web ui unavailable: %w", err)
 	}
+	var workbenchFS fs.FS
+	if strings.TrimSpace(*workbenchDir) != "" {
+		info, statErr := os.Stat(*workbenchDir)
+		if statErr != nil || !info.IsDir() {
+			return fmt.Errorf("workbench-dir is not a readable directory: %s", *workbenchDir)
+		}
+		workbenchFS = os.DirFS(*workbenchDir)
+	}
 	srv, err := server.NewServer(server.Config{
 		AdminToken:    *adminToken,
 		DataDir:       *dataDir,
 		WebFS:         web,
+		WorkbenchFS:   workbenchFS,
 		AdminUser:     *adminUser,
 		AdminPassword: *adminPassword,
 		NodeListen:    nodeListen,

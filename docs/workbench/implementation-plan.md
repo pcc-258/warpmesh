@@ -13,7 +13,7 @@
 
 - [x] 创建 `docs/workbench/` 实现依据。
 - [x] 在 `feat/workbench` 分支开发。
-- [ ] 初始化 Flutter 客户端工程（`client/`）。
+- [x] 初始化 Flutter 客户端工程（`client/`），覆盖 Android/Windows/macOS/Linux/Web。
 - 验收：文档、平台矩阵、决策记录齐全；现有 Go 测试保持通过。
 
 ### W1 自有 STUN/TURN 与动态 ICE
@@ -33,7 +33,7 @@
 - [x] Node 内置 `shell` 适配器，并探测 `dsh`、`codex`。
 - [x] Node 处理 `agent:list/start/input/resize/interrupt/close`。
 - [x] 服务端新增 `/ws/agent`、WS ticket kind `agent`、路由与审计。
-- [ ] Flutter 客户端新增设备列表 → Agent 会话页面（进行中）。
+- [x] Flutter 客户端新增登录、设备列表、设备详情、Agent 会话页面、设置页。
 - 验收：手机/桌面客户端可在 Mac、Windows、Linux VPS 上启动 shell/dsh/codex（若安装），输入输出流式回传，关闭会话后进程退出。
 
 ### W3 权限模型增强
@@ -57,7 +57,8 @@
 
 - [ ] 文件下载/上传在 Flutter 客户端接入。
 - [ ] `browser.open` / `media.play`。
-- [ ] Flutter Web 构建产物由 Go 托管。
+- [x] Go 服务端支持 `-workbench-dir` 与 `/workbench/` 托管 Flutter Web（静态资源与 SPA 回退）。
+- [ ] Flutter Web 实际构建并部署到 VPS。
 - [ ] 设置页：常驻/开机启动、VNC 回退、中继偏好、剪贴板预留。
 - 验收：无桌面 VPS 通过浏览器使用 Agent、文件、终端；媒体可在目标机播放并远程查看。
 
@@ -82,6 +83,7 @@
 
 ## 当前进度
 
-- W0 文档已完成。
-- W1 后端与 Web 动态 ICE 配置已完成；W2 的协议、Node/Server Agent 会话后端已完成并用 `go test ./...` 验证。
-- Flutter SDK 下载中；客户端工程与 Agent 页面为下一步。
+- W0 文档与 Flutter 客户端工程已完成。
+- W1 后端与 Web 动态 ICE 配置已完成；W2 的协议、Node/Server Agent 会话后端、Flutter 登录/设备/Agent UI 已完成。
+- Go 侧新增 `/ws/agent` 路由测试、Node 进程会话测试、`/workbench/` 静态托管测试与 TURN 凭据测试；Go 测试保持通过。
+- 下一步：Flutter 真机/桌面端运行验证（arm64 SDK）、screen-media WebRTC 远程桌面、文件页与 VPS coturn 部署。
