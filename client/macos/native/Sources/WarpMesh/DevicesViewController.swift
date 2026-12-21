@@ -119,12 +119,33 @@ final class DevicesViewController: NSViewController {
             if a.online != b.online { return a.online && !b.online }
             return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
         }
-        for device in sorted {
-            let card = DeviceCardButton(device: device)
-            card.action = { [weak self] in self?.main?.showDeviceDetail(device) }
-            listStack.addArrangedSubview(card)
-            card.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
+        var index = 0
+        while index < sorted.count {
+            let leftDevice = sorted[index]
+            let rightDevice = index + 1 < sorted.count ? sorted[index + 1] : nil
+            let leftCard = makeCard(leftDevice)
+            let row = hstack([leftCard], spacing: 12)
+            row.distribution = .fillEqually
+            row.alignment = .top
+            if let rightDevice {
+                let rightCard = makeCard(rightDevice)
+                row.addArrangedSubview(rightCard)
+                leftCard.heightAnchor.constraint(equalTo: rightCard.heightAnchor).isActive = true
+            } else {
+                let placeholder = NSView()
+                placeholder.translatesAutoresizingMaskIntoConstraints = false
+                row.addArrangedSubview(placeholder)
+            }
+            listStack.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
+            index += 2
         }
+    }
+
+    private func makeCard(_ device: ServerDevice) -> DeviceCardButton {
+        let card = DeviceCardButton(device: device)
+        card.action = { [weak self] in self?.main?.showDeviceDetail(device) }
+        return card
     }
 
     @objc private func refreshTapped() {

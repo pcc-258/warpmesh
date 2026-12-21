@@ -30,11 +30,14 @@ func selectableLabel(_ text: String, size: CGFloat = 12, color: NSColor = WMThem
 
 func button(_ title: String, target: AnyObject?, action: Selector, primary: Bool = false) -> NSButton {
     let b = NSButton(title: title, target: target, action: action)
-    b.bezelStyle = primary ? .rounded : .rounded
+    b.bezelStyle = .rounded
     if #available(macOS 14.0, *) {
         b.controlSize = .large
     }
-    if primary { b.contentTintColor = WMTheme.cyan }
+    if primary {
+        b.bezelColor = WMTheme.cyan
+        b.contentTintColor = NSColor.black.withAlphaComponent(0.85)
+    }
     return b
 }
 

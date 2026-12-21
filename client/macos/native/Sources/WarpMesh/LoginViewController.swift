@@ -40,6 +40,7 @@ final class LoginViewController: NSViewController {
         loginButton = button("进入工作台", target: self, action: #selector(loginTapped), primary: true)
         loginButton.translatesAutoresizingMaskIntoConstraints = false
         loginButton.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        loginButton.widthAnchor.constraint(equalToConstant: 360).isActive = true
         spinner.style = .spinning
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false

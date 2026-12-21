@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 19:42 CST
+> **最后更新：** 2026-12-21 19:58 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `0faddd3`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `d16df16`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 19:58 原生客户端界面优化
+
+- 设备页改为两列卡片网格，在线设备优先；汇总卡片等宽；系统/架构标签规范为 macOS/Windows/Linux、x64/ARM64。
+- 侧栏选中项增加背景高亮；窗口固定最小 1040×680，主内容区最小宽度 1060，防止切页时窗口被 Auto Layout 收缩（Files 页此前缩到 377pt）。
+- Files 页重新构造滚动视图约束，文件名不再被尺寸列挤压；Local 页注册表单默认在已注册后隐藏，日志文本视图正常显示。
+- 原生登录页与主导航、终端、Agent、文件、远程桌面、本机、设置页面均通过 env `WM_OPEN` 自动打开截图验证；登录切换崩溃修复（Devices reload 延迟异步重建）。
+- 已推送到 GitHub（main 与 feat/workbench）。
 
 ### 2026-12-21 19:41 原生 macOS 客户端（AppKit + SwiftTerm，无 WebView）
 
