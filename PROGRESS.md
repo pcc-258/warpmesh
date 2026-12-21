@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:49 CST
+> **最后更新：** 2026-12-21 18:58 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `de7ec6a`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `2d1549c`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:55 本地客户端新增「本机」节点注册与管理
+
+- 问题：macOS 壳应用只是 Web 客户端，本地节点由单独 CLI 启动，软件内只有设备/账户/设置，没有“把本机注册为节点 / 启动停止本机节点”的客户端入口。
+- 新增 macOS 原生桥 `client/macos/web-wrapper/main.swift`：注入 `warpmeshHostRequest` JS Promise，支持 `status`、`register`、`start`、`stop`、`logs`；通过 NSWorkspace 运行 `~/.local/bin/warpmesh-node`，管理 PID 与日志，保留现有数据目录。
+- Flutter 新增 `host_bridge` 条件导入（Web 端 JS 互操作、Android/桌面 stub）与 `LocalNodePage`；macOS 客户端导航新增「本机」页。
+- 「本机」页功能：显示注册/运行状态、设备 ID、服务器、PID、日志；输入服务器、邀请码、设备名称一键注册并启动本机节点；支持启动、停止、重新注册；注册后自动刷新设备列表。
+- 仅在 macOS 封装客户端显示「本机」入口；普通 Web/手机端保持原导航。VPS Web 已重新部署，Mac 壳应用已重新安装启动（PID 87450）。
+- 已有数据目录写入 `host-config.json`（server `https://warpmesh.duckdns.org`，name `MacBook`），沿用当前已注册 MacBook。
 
 ### 2026-12-21 18:48 DSH CLI 注册 + macOS 壳清 Service Worker 缓存
 

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_controller.dart';
+import '../platform/host_bridge.dart';
 import '../widgets/ui.dart';
 import 'devices_page.dart';
+import 'local_node_page.dart';
 import 'settings_page.dart';
 import 'users_page.dart';
 
@@ -40,6 +42,12 @@ class _HomeShellState extends State<HomeShell> {
         label: '设备',
         page: DevicesPage(controller: widget.controller),
       ),
+      if (hostBridgeSupported)
+        _NavEntry(
+          icon: Icons.computer_rounded,
+          label: '本机',
+          page: LocalNodePage(controller: widget.controller),
+        ),
       if (isOwner)
         _NavEntry(
           icon: Icons.group_rounded,
@@ -214,6 +222,7 @@ class _HomeShellState extends State<HomeShell> {
     if (icon == Icons.devices_rounded) return Icons.devices_outlined;
     if (icon == Icons.group_rounded) return Icons.group_outlined;
     if (icon == Icons.tune_rounded) return Icons.tune_outlined;
+    if (icon == Icons.computer_rounded) return Icons.computer_outlined;
     return icon;
   }
 }
