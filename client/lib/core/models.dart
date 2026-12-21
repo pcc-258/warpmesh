@@ -350,7 +350,9 @@ class InviteInfo {
     return InviteInfo(
       code: (json['code'] as String?) ?? '',
       name: (json['name'] as String?) ?? '',
-      expiresAt: raw == null || raw.isEmpty ? null : DateTime.tryParse(raw)?.toLocal(),
+      expiresAt: raw == null || raw.isEmpty
+          ? null
+          : DateTime.tryParse(raw)?.toLocal(),
     );
   }
 }

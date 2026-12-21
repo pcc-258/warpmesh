@@ -191,7 +191,11 @@ class ApiClient {
 
   Future<InviteInfo> createInvite(String name) async {
     final response = await _http
-        .post(_uri('/api/invites'), headers: _headers(json: true), body: jsonEncode({'name': name}))
+        .post(
+          _uri('/api/invites'),
+          headers: _headers(json: true),
+          body: jsonEncode({'name': name}),
+        )
         .timeout(const Duration(seconds: 15));
     final body = await _decodeJson(response);
     final invite = InviteInfo.fromJson(body);
@@ -200,7 +204,9 @@ class ApiClient {
   }
 
   Uri enrollDownloadUri(String platform, String code) {
-    return _uri('/api/enroll/download/${Uri.encodeComponent(platform)}', {'code': code});
+    return _uri('/api/enroll/download/${Uri.encodeComponent(platform)}', {
+      'code': code,
+    });
   }
 
   Future<List<UserAccount>> listUsers() async {

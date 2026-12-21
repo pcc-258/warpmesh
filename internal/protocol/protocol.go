@@ -210,6 +210,7 @@ const (
 	TypeScreenMediaStats          = "screen-media:stats"
 	TypeScreenMediaDisplays       = "screen-media:displays"
 	TypeScreenMediaDisplaysResult = "screen-media:displays:result"
+	TypeScreenMediaFrame          = "screen-media:frame"
 	TypeInputPointer              = "input:pointer"
 	TypeInputKey                  = "input:key"
 	TypeInputText                 = "input:text"

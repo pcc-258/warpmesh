@@ -199,7 +199,8 @@ func (s *Server) routeNodeMessage(deviceID string, msg protocol.Message) {
 		_ = s.reg.SetUpdateState(deviceID, msg.UpdateState, msg.UpdateVersion, msg.UpdateError, msg.UpdateService)
 		return
 	case protocol.TypeScreenMediaAnswer, protocol.TypeScreenMediaICE, protocol.TypeScreenMediaReady,
-		protocol.TypeScreenMediaError, protocol.TypeScreenMediaStats, protocol.TypeScreenMediaDisplaysResult:
+		protocol.TypeScreenMediaError, protocol.TypeScreenMediaStats, protocol.TypeScreenMediaDisplaysResult,
+		protocol.TypeScreenMediaFrame:
 		s.sessionsMu.RLock()
 		sess := s.media[msg.SessionID]
 		s.sessionsMu.RUnlock()

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_controller.dart';
 import '../core/models.dart';
@@ -7,6 +6,7 @@ import '../widgets/device_glyph.dart';
 import '../widgets/ui.dart';
 import 'agent_screen.dart';
 import 'files_screen.dart';
+import 'screen_media_screen.dart';
 import 'terminal_screen.dart';
 
 class DeviceDetailScreen extends StatelessWidget {
@@ -18,17 +18,6 @@ class DeviceDetailScreen extends StatelessWidget {
 
   final AppController controller;
   final ServerDevice device;
-
-  Future<void> _openWeb(BuildContext context, String kind) async {
-    final url = controller.api.webConsoleUri(
-      hash: '/$kind/${Uri.encodeComponent(device.id)}',
-    );
-    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('打开 Web 控制台失败')));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,15 +165,20 @@ class DeviceDetailScreen extends StatelessWidget {
                             icon: Icons.desktop_windows_rounded,
                             title: '远程桌面',
                             subtitle: caps.screenMedia
-                                ? '原生 WebRTC 视频与输入'
+                                ? '实时画面与远程输入（原型）'
                                 : (caps.desktop
-                                      ? '当前使用 VNC Web 回退'
+                                      ? '节点已启用 VNC 回退，屏幕媒体未开启'
                                       : '桌面能力未就绪'),
                             color: const Color(0xFF3B82F6),
-                            enabled:
-                                device.online &&
-                                (caps.screenMedia || caps.desktop),
-                            onTap: () => _openWeb(context, 'desktop'),
+                            enabled: device.online && caps.screenMedia,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ScreenMediaScreen(
+                                  controller: controller,
+                                  device: device,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -233,9 +227,7 @@ class DeviceDetailScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   _InfoBanner(
                     icon: Icons.info_outline_rounded,
-                    text: caps.desktop
-                        ? '原生 WebRTC 屏幕媒体将在下一阶段接入；现在会打开现有 VNC Web 回退。'
-                        : '当前节点未提供桌面能力；接入原生屏幕采集后会自动启用远程桌面。',
+                    text: '在目标节点启用 screen-media 并配置采集后即可使用远程桌面。',
                   ),
                 ],
                 const SizedBox(height: 22),

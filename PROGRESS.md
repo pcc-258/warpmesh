@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:00 CST
+> **最后更新：** 2026-12-21 18:22 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `113e594`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `7840c56`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,16 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:21 远程桌面原型（macOS 屏幕帧 + 输入 helper）
+
+- 新增 `/ws/screen-media` 帧通道：`screen-media:start` 后 Node 使用 macOS `screencapture -x -t jpg -m` + `sips -Z <maxDim>` 采集主屏，按 1 fps（可调至 5）通过 `screen-media:frame` 发送 base64 JPEG。
+- Node 新增 `-input-helper` 配置与 `input:pointer/scroll/text/key` 转发；新增 Swift helper 源码 `client/macos/helper/main.swift`，编译安装到 `~/.local/bin/warpmesh-input`。
+- Mac 节点已更新并启用：`-screen-media=true -capture-helper=builtin -input-helper=~/.local/bin/warpmesh-input -agents`；之前命令中 `-auto-vnc 0` 造成 Go flag 提前停止解析，已改用 `-flag=value` 形式修复。
+- Flutter 新增远程桌面页面 `ScreenMediaScreen`：显示 JPEG 帧、点击/拖动/滚动、文本输入、Enter/Esc/Tab、连接状态与错误提示；设备详情桌面入口改为该页面，capability 需 `screenMedia`。
+- 服务端新增 `screen-media:frame` 路由；Flutter Web 与服务端已重新部署。
+- 端到端验证：本地探针收到 `screen-media:frame`，221,723 字节，1440x931 JPEG；Agent list（Shell/Codex 可用，DSH 缺 CLI）与文件列表（`/Users/chencheng.peng` 186 项）仍通过。
+- 当前原型限制：1 fps JPEG 帧而非 WebRTC 视频；输入注入需要 macOS 辅助功能权限，屏幕采集需要屏幕录制权限；Windows/Linux 采集尚未实现。
 
 ### 2026-12-21 18:00 macOS 临时 App 与当前测试缺口
 

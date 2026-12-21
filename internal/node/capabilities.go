@@ -44,5 +44,5 @@ func screenMediaHint(enabled bool, helper string) string {
 	if !enabled || helper == "" {
 		return "Native screen media is disabled; enable -screen-media and configure -capture-helper."
 	}
-	return "Native WebRTC screen media signalling is ready; capture helper frames are attached by the media pipeline."
+	return "Native screen media is enabled; clients can request frames and send input over /ws/screen-media."
 }

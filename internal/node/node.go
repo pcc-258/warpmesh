@@ -46,6 +46,7 @@ type Config struct {
 	Agents        []AgentSpec
 	ScreenMedia   bool
 	CaptureHelper string
+	InputHelper   string
 	VNCPort       int
 	UIPort        int
 	UIToken       string
@@ -228,6 +229,7 @@ type Node struct {
 	mediaPeerConns    map[string]*webrtc.PeerConnection
 	mediaChannels     map[string]*webrtc.DataChannel
 	mediaPendingICE   map[string][]webrtc.ICECandidateInit
+	mediaStreams      map[string]context.CancelFunc
 	uploads           map[string]*os.File
 	forwards          map[string]*forwardConn
 	forwardPending    map[string]chan protocol.Message
@@ -310,6 +312,7 @@ func New(cfg Config) (*Node, error) {
 		mediaPeerConns:    make(map[string]*webrtc.PeerConnection),
 		mediaChannels:     make(map[string]*webrtc.DataChannel),
 		mediaPendingICE:   make(map[string][]webrtc.ICECandidateInit),
+		mediaStreams:      make(map[string]context.CancelFunc),
 		rtcConfig:         append([]webrtc.ICEServer(nil), cfg.ICEServers...),
 		uploads:           make(map[string]*os.File),
 		forwards:          make(map[string]*forwardConn),
@@ -1223,6 +1226,7 @@ func (a *Node) cleanupSessions() {
 	agentSessions := a.agentSessions
 	mediaPeerConns := a.mediaPeerConns
 	mediaChannels := a.mediaChannels
+	mediaStreams := a.mediaStreams
 	uploads := a.uploads
 	forwards := a.forwards
 	peerConns := a.peerConns
@@ -1234,6 +1238,7 @@ func (a *Node) cleanupSessions() {
 	a.mediaPeerConns = make(map[string]*webrtc.PeerConnection)
 	a.mediaChannels = make(map[string]*webrtc.DataChannel)
 	a.mediaPendingICE = make(map[string][]webrtc.ICECandidateInit)
+	a.mediaStreams = make(map[string]context.CancelFunc)
 	a.uploads = make(map[string]*os.File)
 	a.forwards = make(map[string]*forwardConn)
 	a.peerConns = make(map[string]*webrtc.PeerConnection)
@@ -1257,6 +1262,9 @@ func (a *Node) cleanupSessions() {
 	}
 	for _, dc := range mediaChannels {
 		_ = dc.Close()
+	}
+	for _, cancel := range mediaStreams {
+		cancel()
 	}
 	for _, f := range uploads {
 		_ = f.Close()

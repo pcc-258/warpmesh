@@ -66,7 +66,8 @@ func main() {
 	updateService := flag.String("update-service", envOr("WARPMESH_NODE_UPDATE_SERVICE", ""), "systemd service to restart after a staged update")
 	agentsJSON := flag.String("agents", envOr("WARPMESH_NODE_AGENTS", ""), "JSON array of agent specs: [{id,name,kind,command,cwd}]")
 	screenMedia := flag.Bool("screen-media", envOr("WARPMESH_NODE_SCREEN_MEDIA", "0") == "1", "enable native WebRTC screen media signalling")
-	captureHelper := flag.String("capture-helper", envOr("WARPMESH_NODE_CAPTURE_HELPER", ""), "path to the platform screen capture/encode helper")
+	captureHelper := flag.String("capture-helper", envOr("WARPMESH_NODE_CAPTURE_HELPER", ""), "path to the platform screen capture/encode helper (or 'builtin')")
+	inputHelper := flag.String("input-helper", envOr("WARPMESH_NODE_INPUT_HELPER", ""), "path to the platform input injection helper")
 	flag.Parse()
 
 	serverEndpoint := *serverURL
@@ -117,6 +118,7 @@ func main() {
 		Agents:        agents,
 		ScreenMedia:   *screenMedia,
 		CaptureHelper: *captureHelper,
+		InputHelper:   *inputHelper,
 		VNCPort:       *vncPort,
 		UIPort:        *uiPort,
 		UpdateService: *updateService,
