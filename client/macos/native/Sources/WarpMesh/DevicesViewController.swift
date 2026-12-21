@@ -1,0 +1,181 @@
+import AppKit
+
+final class DevicesViewController: NSViewController {
+    let model: AppModel
+    weak var main: MainViewController?
+    private let listStack = vstack([], spacing: 12)
+    private let errorLabel = label("", size: 12, color: WMTheme.red)
+    private var countOnline = label("", size: 19, weight: .bold)
+    private var countTotal = label("", size: 19, weight: .bold)
+    private var countAgents = label("", size: 19, weight: .bold)
+    private var spinner = NSProgressIndicator()
+    private var inviteWindow: InviteWindowController?
+
+    init(model: AppModel, main: MainViewController) {
+        self.model = model
+        self.main = main
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func loadView() {
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        let doc = NSView()
+        doc.wantsLayer = true
+        doc.layer?.backgroundColor = WMTheme.background.cgColor
+        doc.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = doc
+        view = scroll
+        self.backgroundDoc = doc
+    }
+    private var backgroundDoc: NSView!
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        NotificationCenter.default.addObserver(self, selector: #selector(reload), name: AppModel.changedNotification, object: nil)
+        build()
+        reload()
+    }
+
+    private func build() {
+        let title = label("设备", size: 28, weight: .bold)
+        let subtitle = label("管理你的所有节点，进入 Agent、桌面与文件。", size: 13, color: WMTheme.muted)
+        let titleStack = vstack([title, subtitle], spacing: 4)
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.isDisplayedWhenStopped = false
+        let refreshBtn = iconButton("arrow.clockwise", target: self, action: #selector(refreshTapped))
+        let addBtn = button("＋ 添加设备", target: self, action: #selector(addTapped), primary: true)
+        let header = hstack([titleStack, spacer(), spinner, refreshBtn, addBtn], spacing: 8)
+
+        errorLabel.maximumNumberOfLines = 2
+        errorLabel.isHidden = true
+
+        let cards = hstack([
+            summary("在线设备", valueLabel: countOnline, icon: "wifi"),
+            summary("设备总数", valueLabel: countTotal, icon: "square.stack.3d.up"),
+            summary("Agent 节点", valueLabel: countAgents, icon: "sparkles"),
+        ], spacing: 12)
+
+        let contentStack = vstack([header, errorLabel, cards, listStack], spacing: 14)
+        backgroundDoc.addSubview(contentStack)
+        NSLayoutConstraint.activate([
+            contentStack.leadingAnchor.constraint(equalTo: backgroundDoc.leadingAnchor, constant: 24),
+            contentStack.trailingAnchor.constraint(equalTo: backgroundDoc.trailingAnchor, constant: -24),
+            contentStack.topAnchor.constraint(equalTo: backgroundDoc.topAnchor, constant: 22),
+            contentStack.bottomAnchor.constraint(equalTo: backgroundDoc.bottomAnchor, constant: -30),
+            backgroundDoc.widthAnchor.constraint(equalTo: view.widthAnchor),
+            countOnline.superview!.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
+        ])
+        countOnline.superview?.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        countTotal.superview?.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        countAgents.superview?.widthAnchor.constraint(equalToConstant: 180).isActive = true
+    }
+
+    private func summary(_ title: String, valueLabel: NSTextField, icon: String) -> NSView {
+        let card = CardView()
+        let iconView = NSImageView(image: NSImage(systemSymbolName: icon, accessibilityDescription: nil) ?? NSImage())
+        iconView.contentTintColor = WMTheme.cyan
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.widthAnchor.constraint(equalToConstant: 18).isActive = true
+        iconView.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        let stack = hstack([iconView, vstack([label(title, size: 11, color: WMTheme.muted), valueLabel], spacing: 2)], spacing: 10)
+        card.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 14),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -14),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 12),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12),
+        ])
+        return card
+    }
+
+    @objc private func reload() {
+        if model.refreshing { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
+        errorLabel.stringValue = model.error
+        errorLabel.isHidden = model.error.isEmpty
+        countOnline.stringValue = "\(model.onlineCount)"
+        countTotal.stringValue = "\(model.devices.count)"
+        countAgents.stringValue = "\(model.devices.filter { $0.capabilities?.agents == true }.count)"
+        for view in listStack.arrangedSubviews {
+            listStack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+        if model.devices.isEmpty {
+            let empty = vstack([label("还没有设备", size: 15, weight: .semibold), label("点击「添加设备」生成邀请码；或在「本机」页注册这台 Mac。", size: 12, color: WMTheme.muted)], spacing: 6, alignment: .centerX)
+            listStack.addArrangedSubview(empty)
+            empty.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
+            return
+        }
+        for device in model.devices {
+            let card = DeviceCardButton(device: device)
+            card.action = { [weak self] in self?.main?.showDeviceDetail(device) }
+            listStack.addArrangedSubview(card)
+            card.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
+        }
+    }
+
+    @objc private func refreshTapped() {
+        Task { await model.refresh() }
+    }
+
+    @objc private func addTapped() {
+        let wc = InviteWindowController(model: model)
+        inviteWindow = wc
+        wc.showWindow(nil)
+    }
+}
+
+final class DeviceCardButton: NSView {
+    let device: ServerDevice
+    var action: (() -> Void)?
+
+    init(device: ServerDevice) {
+        self.device = device
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = WMTheme.panel.cgColor
+        layer?.cornerRadius = 15
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.07).cgColor
+        layer?.borderWidth = 1
+        translatesAutoresizingMaskIntoConstraints = false
+        build()
+        addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clicked)))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func clicked() { action?() }
+
+    private func build() {
+        let icon = NSImageView(image: NSImage(systemSymbolName: device.os.lowercased().contains("darwin") ? "laptopcomputer" : "server.rack", accessibilityDescription: nil) ?? NSImage())
+        icon.contentTintColor = WMTheme.cyan
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 24).isActive = true
+
+        let nameRow = hstack([label(device.name, size: 15, weight: .semibold), pill(device.online ? "在线" : "离线", color: device.online ? WMTheme.green : WMTheme.muted)], spacing: 8)
+        let info = label("\(device.os) · \(device.arch) · \(device.version ?? "版本未知")", size: 11, color: WMTheme.muted)
+        var capViews: [NSView] = []
+        if let c = device.capabilities {
+            if c.terminal { capViews.append(pill("终端", color: WMTheme.cyan)) }
+            if c.agents { capViews.append(pill("Agent", color: WMTheme.cyan)) }
+            if c.screenMedia { capViews.append(pill("原生桌面", color: WMTheme.cyan)) }
+            if c.files { capViews.append(pill("文件", color: WMTheme.cyan)) }
+        }
+        if capViews.isEmpty { capViews.append(label("等待节点上报能力", size: 11, color: WMTheme.muted)) }
+        let capsRow = hstack(capViews, spacing: 6)
+        let center = vstack([nameRow, info, capsRow], spacing: 5)
+        let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil) ?? NSImage())
+        chevron.contentTintColor = WMTheme.muted
+        let row = hstack([icon, center, spacer(), chevron], spacing: 12)
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            row.topAnchor.constraint(equalTo: topAnchor, constant: 14),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -14),
+        ])
+    }
+}

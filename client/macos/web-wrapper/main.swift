@@ -34,6 +34,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
           var cb = window.__warpmeshHostCallbacks[id];
           if (cb) { delete window.__warpmeshHostCallbacks[id]; cb(json); }
         };
+        try {
+          var origConsoleError = console.error;
+          console.error = function() {
+            try {
+              window.webkit.messageHandlers.warpmeshHost.postMessage({id: 0, action: "jserror", payload: Array.prototype.map.call(arguments, String).join(" ")});
+            } catch (e) {}
+            return origConsoleError.apply(console, arguments);
+          };
+          window.addEventListener("error", function(e) {
+            try { window.webkit.messageHandlers.warpmeshHost.postMessage({id: 0, action: "jserror", payload: "window.error: " + e.message + " @ " + e.filename + ":" + e.lineno}); } catch (e2) {}
+          });
+          window.addEventListener("unhandledrejection", function(e) {
+            try { window.webkit.messageHandlers.warpmeshHost.postMessage({id: 0, action: "jserror", payload: "unhandledrejection: " + String(e.reason)}); } catch (e2) {}
+          });
+        } catch (e) {}
         """
         config.userContentController.addUserScript(WKUserScript(source: bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
@@ -138,6 +153,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 result = self.stopLocalNode()
             case "register":
                 result = self.registerLocalNode(payload: payload)
+            case "jserror":
+                NSLog("WarpMesh JS error: %@", payload)
+                result = ["ok": true]
             default:
                 result = ["ok": false, "error": "unknown host action: \(action)"]
             }

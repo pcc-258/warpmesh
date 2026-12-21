@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 19:04 CST
+> **最后更新：** 2026-12-21 19:42 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `ffa3b87`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `0faddd3`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 19:41 原生 macOS 客户端（AppKit + SwiftTerm，无 WebView）
+
+- 新建 `client/macos/native` SwiftPM 原生应用：AppKit 界面、SwiftTerm 原生终端仿真、URLSession API/WebSocket、本地受保护文件保存 token（0600，避免 ad-hoc 构建触发钥匙串 ACL 弹窗）。
+- 已实现原生页面：登录、设备列表/详情、添加设备邀请弹窗、终端（SwiftTerm）、Agent（Codex/DSH 原生终端）、文件浏览与下载、远程桌面 JPEG 帧与鼠标/键盘输入、本机节点注册/启停、设置与更新检查。
+- 已替换 `/Users/chencheng.peng/Applications/WarpMesh.app` 为原生 AppKit 应用；不再加载网页，无 WebView/Service Worker/缓存问题。
+- 当前进度：登录界面已显示；登录切换时曾因移除第一响应者 text field 触发 AutoLayout 异常已修复（延迟主线程切换 + makeFirstResponder(nil)）；token 存储切换为受保护文件。正在继续调整原生 UI 风格与布局。
+- 工具使用反思：此前用 CGEvent helper 自动点击登录导致抢占用户鼠标，已停止；后续使用后台/应用数据方式验证。
 
 ### 2026-12-21 19:03 修复更新检查 403：服务端代理 GitHub Releases
 
