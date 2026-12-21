@@ -337,3 +337,20 @@ class RemoteFileEntry {
     );
   }
 }
+
+class InviteInfo {
+  const InviteInfo({required this.code, required this.name, this.expiresAt});
+
+  final String code;
+  final String name;
+  final DateTime? expiresAt;
+
+  factory InviteInfo.fromJson(Map<String, dynamic> json) {
+    final raw = json['expiresAt'] as String?;
+    return InviteInfo(
+      code: (json['code'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      expiresAt: raw == null || raw.isEmpty ? null : DateTime.tryParse(raw)?.toLocal(),
+    );
+  }
+}

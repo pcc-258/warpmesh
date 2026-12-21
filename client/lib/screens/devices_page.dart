@@ -1,6 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../core/api_client.dart';
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../widgets/device_glyph.dart';
@@ -38,13 +39,13 @@ class _DevicesPageState extends State<DevicesPage> {
         .toList(growable: false);
   }
 
-  Future<void> _openWebConsole() async {
-    final url = widget.controller.api.webConsoleUri();
-    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('打开 Web 控制台失败')));
-    }
+  Future<void> _showAddDevice() async {
+    final created = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AddDeviceDialog(controller: widget.controller),
+    );
+    if (created == true) await widget.controller.refreshDevices();
   }
 
   void _openDevice(ServerDevice device) {
@@ -123,15 +124,17 @@ class _DevicesPageState extends State<DevicesPage> {
                                     )
                                   : const Icon(Icons.refresh_rounded),
                             ),
-                            const SizedBox(width: 6),
-                            OutlinedButton.icon(
-                              onPressed: _openWebConsole,
-                              icon: const Icon(
-                                Icons.open_in_new_rounded,
-                                size: 17,
+                            if (controller.role == 'admin') ...[
+                              const SizedBox(width: 6),
+                              FilledButton.icon(
+                                onPressed: _showAddDevice,
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                ),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: const Text('添加设备'),
                               ),
-                              label: const Text('Web 控制台'),
-                            ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 20),
@@ -202,14 +205,19 @@ class _DevicesPageState extends State<DevicesPage> {
                           : Icons.search_off_rounded,
                       title: controller.devices.isEmpty ? '还没有设备' : '没有匹配的设备',
                       description: controller.devices.isEmpty
-                          ? '在服务器控制台创建一个设备密钥或邀请码，然后运行 warpmesh-node enroll 将设备接入。'
+                          ? '点击「添加设备」生成邀请码和注册命令，在目标设备上执行即可接入。'
                           : '换一个关键词，或清空搜索后查看全部设备。',
                       action: controller.devices.isEmpty
-                          ? FilledButton.icon(
-                              onPressed: _openWebConsole,
-                              icon: const Icon(Icons.add_rounded, size: 18),
-                              label: const Text('打开控制台添加设备'),
-                            )
+                          ? (controller.role == 'admin'
+                                ? FilledButton.icon(
+                                    onPressed: _showAddDevice,
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('添加设备'),
+                                  )
+                                : null)
                           : OutlinedButton(
                               onPressed: () {
                                 _searchController.clear();
@@ -424,6 +432,321 @@ class _DeviceCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class AddDeviceDialog extends StatefulWidget {
+  const AddDeviceDialog({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<AddDeviceDialog> createState() => _AddDeviceDialogState();
+}
+
+class _AddDeviceDialogState extends State<AddDeviceDialog> {
+  static const _platforms = <String, String>{
+    'darwin-arm64': 'macOS Apple Silicon (arm64)',
+    'windows-amd64': 'Windows 10/11 x64',
+    'windows-arm64': 'Windows 10/11 ARM64',
+    'linux-amd64': 'Linux x64',
+    'linux-arm64': 'Linux ARM64',
+    'darwin-amd64': 'macOS Intel (amd64)',
+  };
+
+  final _nameController = TextEditingController();
+  String _platform = 'darwin-arm64';
+  bool _busy = false;
+  String? _error;
+  InviteInfo? _invite;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _createInvite() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = '请输入设备名称');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final invite = await widget.controller.api.createInvite(name);
+      if (!mounted) return;
+      setState(() {
+        _invite = invite;
+        _busy = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _busy = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = '创建邀请码失败';
+        _busy = false;
+      });
+    }
+  }
+
+  String get _commands {
+    final invite = _invite;
+    if (invite == null) return '';
+    final server = widget.controller.serverUrl;
+    final name = _nameController.text.trim().replaceAll('"', r'\"');
+    final download = widget.controller.api
+        .enrollDownloadUri(_platform, invite.code)
+        .toString();
+    if (_platform.startsWith('windows')) {
+      return 'Invoke-WebRequest "$download" -OutFile warpmesh-node.exe\n'
+          '.\\warpmesh-node.exe enroll -server $server -code ${invite.code} -name "$name" -data-dir .\\warpmesh-data\n'
+          '.\\warpmesh-node.exe -server $server -data-dir .\\warpmesh-data -name "$name"';
+    }
+    return 'curl -fsSL "$download" -o warpmesh-node\n'
+        'chmod +x warpmesh-node\n'
+        './warpmesh-node enroll -server $server -code ${invite.code} -name "$name" -data-dir ./warpmesh-data\n'
+        './warpmesh-node -server $server -data-dir ./warpmesh-data -name "$name"';
+  }
+
+  Future<void> _copyCommands() async {
+    await Clipboard.setData(ClipboardData(text: _commands));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('注册命令已复制')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final invite = _invite;
+    final maxHeight = MediaQuery.sizeOf(context).height;
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 680, maxHeight: maxHeight * 0.86),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 14, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '添加设备',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          invite == null
+                              ? '生成一次性邀请码，并在目标设备上执行注册命令。'
+                              : '在目标设备上执行下面的命令完成注册。',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(invite != null),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: scheme.outlineVariant),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+                child: invite == null
+                    ? _buildForm(scheme)
+                    : _buildResult(scheme, invite),
+              ),
+            ),
+            Divider(height: 1, color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: invite == null
+                    ? [
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => Navigator.of(context).pop(false),
+                          child: const Text('取消'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: _busy ? null : _createInvite,
+                          child: Text(_busy ? '正在生成…' : '生成邀请码与命令'),
+                        ),
+                      ]
+                    : [
+                        TextButton.icon(
+                          onPressed: _copyCommands,
+                          icon: const Icon(Icons.copy_rounded, size: 17),
+                          label: const Text('复制全部命令'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: const Text('完成'),
+                        ),
+                      ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildForm(ColorScheme scheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_error != null) ...[
+          InlineError(message: _error!),
+          const SizedBox(height: 12),
+        ],
+        TextField(
+          controller: _nameController,
+          decoration: const InputDecoration(
+            labelText: '设备名称',
+            hintText: '例如：MacBook Pro / Office PC',
+          ),
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _createInvite(),
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          initialValue: _platform,
+          decoration: const InputDecoration(labelText: '目标平台'),
+          items: [
+            for (final entry in _platforms.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: _busy
+              ? null
+              : (value) => setState(() => _platform = value ?? _platform),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          '邀请码是一次性的；在目标设备执行生成的命令后，节点会接入当前服务器，并出现在设备列表中。命令以前台方式运行，暂不配置开机启动。',
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.5,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResult(ColorScheme scheme, InviteInfo invite) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '邀请码',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              SelectableText(
+                invite.code,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'monospace',
+                  color: scheme.onSurface,
+                ),
+              ),
+              if (invite.expiresAt != null) ...[
+                const SizedBox(height: 5),
+                Text(
+                  '有效期至 ${invite.expiresAt!.toLocal()}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          '在目标设备上执行',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B1117),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: SelectableText(
+            _commands,
+            style: const TextStyle(
+              color: Color(0xFFD7E2EE),
+              fontFamily: 'monospace',
+              fontSize: 12,
+              height: 1.55,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '执行完成后回到设备列表点击刷新即可看到新设备。节点二进制来自当前服务器，下载使用邀请码校验，不需要额外登录凭据。',
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.5,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }

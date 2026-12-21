@@ -455,6 +455,35 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, key)
 }
 
+// handleEnrollDownload serves a node binary to a device that already holds a
+// valid one-time invite code. The invite is validated but not consumed; the
+// subsequent POST /api/enroll consumes it.
+func (s *Server) handleEnrollDownload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	code := r.URL.Query().Get("code")
+	if _, err := s.reg.ValidateInvite(code); err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "invalid or expired invite code"})
+		return
+	}
+	platform := strings.TrimPrefix(r.URL.Path, "/api/enroll/download/")
+	path, ok := s.nodeBinary(platform)
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": "Node build is not available for this platform."})
+		return
+	}
+	filename := "warpmesh-node"
+	if strings.HasPrefix(platform, "windows-") {
+		filename += ".exe"
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, path)
+}
+
 func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 	actor, ok := s.authenticate(r)
 	if !ok {

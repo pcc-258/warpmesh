@@ -294,6 +294,7 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/invites", s.handleInvites)
 	mux.HandleFunc("/api/invites/", s.handleInviteByCode)
 	mux.HandleFunc("/api/enroll", s.handleEnroll)
+	mux.HandleFunc("/api/enroll/download/", s.handleEnrollDownload)
 	mux.HandleFunc("/api/users", s.handleUsers)
 	mux.HandleFunc("/api/users/", s.handleUserByUsername)
 	mux.HandleFunc("/api/user-capabilities", s.handleUserCapabilities)

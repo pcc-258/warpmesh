@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 16:50 CST
+> **最后更新：** 2026-12-21 17:08 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `b8612c9`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `43414fd`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,13 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 17:08 软件内「添加设备」注册引导
+
+- 服务端新增 `GET /api/enroll/download/{platform}?code=<invite>`：用有效的一次性邀请码下载对应平台 Node 二进制，下载不消耗邀请码；新增测试。
+- Flutter「设备」页新增 Owner 专用「添加设备」按钮与弹窗：输入设备名、选择平台、生成邀请码，并生成可直接复制执行的下载 + enroll + 启动命令。
+- 支持平台：macOS arm64/amd64、Windows x64/ARM64、Linux x64/ARM64。
+- VPS 已重新部署服务端与 Flutter Web；`/api/health` ok，根路径 200，无邀请码下载返回 401。
 
 ### 2026-12-21 16:50 WebSocket ticket 子协议修复 + 终端/文件页
 

@@ -189,6 +189,20 @@ class ApiClient {
     return (ticket: ticket, protocol: protocol);
   }
 
+  Future<InviteInfo> createInvite(String name) async {
+    final response = await _http
+        .post(_uri('/api/invites'), headers: _headers(json: true), body: jsonEncode({'name': name}))
+        .timeout(const Duration(seconds: 15));
+    final body = await _decodeJson(response);
+    final invite = InviteInfo.fromJson(body);
+    if (invite.code.isEmpty) throw const ApiException('服务器没有返回邀请码');
+    return invite;
+  }
+
+  Uri enrollDownloadUri(String platform, String code) {
+    return _uri('/api/enroll/download/${Uri.encodeComponent(platform)}', {'code': code});
+  }
+
   Future<List<UserAccount>> listUsers() async {
     final response = await _http
         .get(_uri('/api/users'), headers: _headers())
