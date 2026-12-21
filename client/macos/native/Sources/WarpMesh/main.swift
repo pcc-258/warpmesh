@@ -11,7 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "WarpMesh"
         window.appearance = NSAppearance(named: .darkAqua)
-        window.minSize = NSSize(width: 960, height: 640)
+        window.minSize = NSSize(width: 1040, height: 680)
+        window.isRestorable = false
+        window.tabbingMode = .disallowed
         root = RootViewController(model: model)
         window.contentViewController = root
         let screen = NSScreen.screens.first ?? NSScreen.main!

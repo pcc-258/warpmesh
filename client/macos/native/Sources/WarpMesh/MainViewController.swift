@@ -37,6 +37,8 @@ final class MainViewController: NSViewController {
             content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             content.topAnchor.constraint(equalTo: view.topAnchor),
             content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            content.widthAnchor.constraint(greaterThanOrEqualToConstant: 1060),
+            content.heightAnchor.constraint(greaterThanOrEqualToConstant: 780),
         ])
 
         let brandIcon = NSImageView(image: NSImage(systemSymbolName: "antenna.radiowaves.left.and.right", accessibilityDescription: nil) ?? NSImage())
@@ -70,6 +72,40 @@ final class MainViewController: NSViewController {
             accountStack.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor, constant: -16),
         ])
         showDevices()
+        if let target = ProcessInfo.processInfo.environment["WM_OPEN"] {
+            Task { @MainActor in await openDebugScreen(target) }
+        }
+    }
+
+    @MainActor
+    private func openDebugScreen(_ target: String) async {
+        for _ in 0..<20 {
+            if let device = model.devices.first(where: { $0.online && ($0.capabilities?.terminal == true) }) { break }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        switch target {
+        case "local": showLocal()
+        case "settings": showSettings()
+        case "detail":
+            if let device = model.devices.first(where: { $0.online }) { showDeviceDetail(device) }
+        case "terminal":
+            if let device = model.devices.first(where: { $0.online && ($0.capabilities?.terminal == true) }) {
+                showSession(TerminalViewController(model: model, device: device, main: self))
+            }
+        case "agent":
+            if let device = model.devices.first(where: { $0.name.contains("Mac") && ($0.capabilities?.agents == true) }) {
+                showSession(AgentViewController(model: model, device: device, main: self))
+            }
+        case "files":
+            if let device = model.devices.first(where: { $0.online && ($0.capabilities?.files == true) }) {
+                showSession(FilesViewController(model: model, device: device, main: self))
+            }
+        case "screen":
+            if let device = model.devices.first(where: { $0.name.contains("Mac") && ($0.capabilities?.screenMedia == true) }) {
+                showSession(ScreenMediaViewController(model: model, device: device, main: self))
+            }
+        default: break
+        }
     }
 
     private func navButton(_ title: String, symbol: String, action: Selector) -> NSButton {
@@ -81,6 +117,8 @@ final class MainViewController: NSViewController {
         b.imagePosition = .imageLeading
         b.contentTintColor = WMTheme.text
         b.font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        b.wantsLayer = true
+        b.layer?.cornerRadius = 9
         b.translatesAutoresizingMaskIntoConstraints = false
         b.heightAnchor.constraint(equalToConstant: 36).isActive = true
         b.widthAnchor.constraint(equalToConstant: 188).isActive = true
@@ -89,11 +127,14 @@ final class MainViewController: NSViewController {
 
     private func selectNav(_ key: String) {
         for (k, b) in navButtons {
-            b.contentTintColor = k == key ? WMTheme.cyan : WMTheme.text
+            let selected = k == key
+            b.contentTintColor = selected ? WMTheme.cyan : WMTheme.text
+            b.layer?.backgroundColor = selected ? WMTheme.cyan.withAlphaComponent(0.13).cgColor : NSColor.clear.cgColor
         }
     }
 
     func setContent(_ controller: NSViewController, nav: String? = nil) {
+        let savedFrame = view.window?.frame
         current?.view.removeFromSuperview()
         current?.removeFromParent()
         addChild(controller)
@@ -107,6 +148,11 @@ final class MainViewController: NSViewController {
         ])
         current = controller
         if let nav { selectNav(nav) }
+        if let savedFrame {
+            DispatchQueue.main.async { [weak self] in
+                self?.view.window?.setFrame(savedFrame, display: true)
+            }
+        }
     }
 
     @objc func showDevices() {

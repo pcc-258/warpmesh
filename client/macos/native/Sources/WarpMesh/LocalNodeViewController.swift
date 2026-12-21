@@ -16,6 +16,7 @@ final class LocalNodeViewController: NSViewController {
     private var stopBtn: NSButton!
     private var formBox: NSView!
     private var statusPill = NSView()
+    private var showRegisterForm = false
 
     init(model: AppModel, main: MainViewController) {
         self.model = model
@@ -47,6 +48,7 @@ final class LocalNodeViewController: NSViewController {
             hstack([label("这台 Mac", size: 15, weight: .semibold), spacer(), statusPill], spacing: 8),
             statusLabel,
             deviceIDLabel,
+            label("服务器  \(manager.server)    ·    名称  \(manager.name)", size: 11, color: WMTheme.muted),
             noticeLabel,
             errorLabel,
             hstack([startBtn, stopBtn, reregisterBtn, spacer()], spacing: 8),
@@ -90,8 +92,15 @@ final class LocalNodeViewController: NSViewController {
         logView.textColor = WMTheme.text
         logView.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
         logView.translatesAutoresizingMaskIntoConstraints = false
+        logView.frame = NSRect(x: 0, y: 0, width: 560, height: 190)
+        logView.isVerticallyResizable = true
+        logView.isHorizontallyResizable = false
+        logView.autoresizingMask = [.width]
+        logView.textContainer?.widthTracksTextView = true
+        logView.textContainer?.containerSize = NSSize(width: 560, height: CGFloat.greatestFiniteMagnitude)
         let logScroll = NSScrollView()
         logScroll.documentView = logView
+        logScroll.drawsBackground = false
         logScroll.hasVerticalScroller = true
         logScroll.translatesAutoresizingMaskIntoConstraints = false
         logScroll.heightAnchor.constraint(equalToConstant: 190).isActive = true
@@ -128,7 +137,7 @@ final class LocalNodeViewController: NSViewController {
         ])
         startBtn.isHidden = !(manager.registered && !manager.running)
         stopBtn.isHidden = !(manager.registered && manager.running)
-        formBox.isHidden = manager.registered && codeField.stringValue.isEmpty && !manager.notice.isEmpty ? true : false
+        formBox.isHidden = manager.registered && !showRegisterForm
         noticeLabel.stringValue = manager.notice
         noticeLabel.isHidden = manager.notice.isEmpty
         errorLabel.stringValue = manager.error
@@ -147,6 +156,7 @@ final class LocalNodeViewController: NSViewController {
         manager.error = ""
         if manager.register(code: code) {
             codeField.stringValue = ""
+            showRegisterForm = false
             Task { await model.refresh() }
         }
         reloadLocal()
@@ -156,6 +166,7 @@ final class LocalNodeViewController: NSViewController {
     @objc private func reregisterTapped() {
         manager.notice = ""
         codeField.stringValue = ""
+        showRegisterForm = true
         reloadLocal()
     }
 }

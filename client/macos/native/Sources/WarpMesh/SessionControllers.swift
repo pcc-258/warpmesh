@@ -417,19 +417,38 @@ final class FilesViewController: NSViewController {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    private var doc: NSView!
+    private var scrollView: NSScrollView!
+
     override func loadView() {
+        let root = NSView()
+        root.wantsLayer = true
+        root.layer?.backgroundColor = WMTheme.background.cgColor
+        root.widthAnchor.constraint(greaterThanOrEqualToConstant: 760).isActive = true
+        root.heightAnchor.constraint(greaterThanOrEqualToConstant: 520).isActive = true
+        view = root
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(scroll)
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: root.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+        ])
+        scrollView = scroll
         let doc = NSView()
         doc.wantsLayer = true
         doc.layer?.backgroundColor = WMTheme.background.cgColor
         doc.translatesAutoresizingMaskIntoConstraints = false
         scroll.documentView = doc
-        view = scroll
         self.doc = doc
+        doc.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor).isActive = true
+        doc.topAnchor.constraint(equalTo: scroll.contentView.topAnchor).isActive = true
     }
-    private var doc: NSView!
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -462,7 +481,6 @@ final class FilesViewController: NSViewController {
             stack.trailingAnchor.constraint(equalTo: doc.trailingAnchor, constant: -20),
             stack.topAnchor.constraint(equalTo: doc.topAnchor, constant: 16),
             stack.bottomAnchor.constraint(equalTo: doc.bottomAnchor, constant: -24),
-            doc.widthAnchor.constraint(equalTo: view.widthAnchor),
             nav.widthAnchor.constraint(equalTo: stack.widthAnchor),
             pathCard.widthAnchor.constraint(equalTo: stack.widthAnchor),
             listStack.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -541,6 +559,8 @@ final class FilesViewController: NSViewController {
             icon.widthAnchor.constraint(equalToConstant: 16).isActive = true
             icon.heightAnchor.constraint(equalToConstant: 16).isActive = true
             let name = label(entry.name, size: 12, weight: .medium)
+            name.lineBreakMode = .byTruncatingMiddle
+            name.setContentCompressionResistancePriority(.required, for: .horizontal)
             let detail = label(entry.isDir ? "" : formatBytes(entry.size), size: 10, color: WMTheme.muted)
             var rowViews: [NSView] = [icon, name, detail, spacer()]
             if !entry.isDir {

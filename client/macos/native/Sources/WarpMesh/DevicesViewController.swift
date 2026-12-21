@@ -68,11 +68,12 @@ final class DevicesViewController: NSViewController {
             contentStack.topAnchor.constraint(equalTo: backgroundDoc.topAnchor, constant: 22),
             contentStack.bottomAnchor.constraint(equalTo: backgroundDoc.bottomAnchor, constant: -30),
             backgroundDoc.widthAnchor.constraint(equalTo: view.widthAnchor),
-            countOnline.superview!.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
         ])
-        countOnline.superview?.widthAnchor.constraint(equalToConstant: 180).isActive = true
-        countTotal.superview?.widthAnchor.constraint(equalToConstant: 180).isActive = true
-        countAgents.superview?.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        if let a = countOnline.superview, let b = countTotal.superview, let c = countAgents.superview {
+            a.widthAnchor.constraint(equalTo: b.widthAnchor).isActive = true
+            b.widthAnchor.constraint(equalTo: c.widthAnchor).isActive = true
+            cards.distribution = .fillEqually
+        }
     }
 
     private func summary(_ title: String, valueLabel: NSTextField, icon: String) -> NSView {
@@ -94,6 +95,10 @@ final class DevicesViewController: NSViewController {
     }
 
     @objc private func reload() {
+        DispatchQueue.main.async { [weak self] in self?.applyReload() }
+    }
+
+    private func applyReload() {
         if model.refreshing { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
         errorLabel.stringValue = model.error
         errorLabel.isHidden = model.error.isEmpty
@@ -110,7 +115,11 @@ final class DevicesViewController: NSViewController {
             empty.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
             return
         }
-        for device in model.devices {
+        let sorted = model.devices.sorted { a, b in
+            if a.online != b.online { return a.online && !b.online }
+            return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+        }
+        for device in sorted {
             let card = DeviceCardButton(device: device)
             card.action = { [weak self] in self?.main?.showDeviceDetail(device) }
             listStack.addArrangedSubview(card)
@@ -156,7 +165,23 @@ final class DeviceCardButton: NSView {
         icon.heightAnchor.constraint(equalToConstant: 24).isActive = true
 
         let nameRow = hstack([label(device.name, size: 15, weight: .semibold), pill(device.online ? "在线" : "离线", color: device.online ? WMTheme.green : WMTheme.muted)], spacing: 8)
-        let info = label("\(device.os) · \(device.arch) · \(device.version ?? "版本未知")", size: 11, color: WMTheme.muted)
+        let osName: String = {
+            switch device.os.lowercased() {
+            case "darwin": return "macOS"
+            case "windows": return "Windows"
+            case "linux": return "Linux"
+            default: return device.os.capitalized
+            }
+        }()
+        let archName: String = {
+            switch device.arch.lowercased() {
+            case "amd64": return "x64"
+            case "arm64": return "ARM64"
+            default: return device.arch.uppercased()
+            }
+        }()
+        let version = (device.version ?? "").nilIfEmpty.map { $0.hasPrefix("v") ? $0 : "v\($0)" } ?? "版本未知"
+        let info = label("\(osName) · \(archName) · \(version)", size: 11, color: WMTheme.muted)
         var capViews: [NSView] = []
         if let c = device.capabilities {
             if c.terminal { capViews.append(pill("终端", color: WMTheme.cyan)) }
