@@ -188,8 +188,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
                     theme: TerminalThemes.defaultTheme,
                     textStyle: const TerminalStyle(
                       fontSize: 12.5,
-                      height: 1.4,
-                      fontFamily: 'monospace',
+                      height: 1.35,
+                      fontFamily: 'JetBrainsMono',
                       fontFamilyFallback: ['Menlo', 'Courier New', 'monospace'],
                     ),
                     padding: const EdgeInsets.all(12),

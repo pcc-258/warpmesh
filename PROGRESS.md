@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:34 CST
+> **最后更新：** 2026-12-21 18:37 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `425fc5f`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `da63397`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,12 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:37 终端字体：内置 JetBrains Mono
+
+- 问题：xterm 单元格宽度按 `monospace` 字体的 `mmmmmmmmmm` 测量；Flutter Web CanvasKit 未加载该字体时回退到比例字体，导致每个字符占位过宽、字母间距明显增大。
+- 修复：新增 Open Font License 的 `assets/fonts/JetBrainsMono-Regular.ttf` 与 `JetBrainsMono-Bold.ttf`，在 `pubspec.yaml` 注册 `JetBrainsMono`；终端 `TerminalStyle` 使用 `fontFamily: 'JetBrainsMono'`，字号 12.5、行高 1.35。
+- Flutter Web 已重新构建并部署；字体资源 `/assets/assets/fonts/JetBrainsMono-Regular.ttf` 返回 200（270,224 字节）；Mac 壳应用已重启加载。
 
 ### 2026-12-21 18:33 修复 Flutter Web 更新缓存（“怎么没改”）
 
