@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_controller.dart';
 import '../widgets/ui.dart';
+import '../widgets/update_card.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller});
@@ -301,6 +302,10 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 22),
+              _SectionTitle(label: '软件更新'),
+              const SizedBox(height: 10),
+              const UpdateCard(),
               const SizedBox(height: 22),
               _SectionTitle(label: '关于'),
               const SizedBox(height: 10),

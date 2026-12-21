@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:warpmesh_workbench/core/app_controller.dart';
 import 'package:warpmesh_workbench/core/models.dart';
+import 'package:warpmesh_workbench/core/update_service.dart';
 import 'package:warpmesh_workbench/screens/login_screen.dart';
 import 'package:warpmesh_workbench/theme/app_theme.dart';
 
@@ -50,6 +51,12 @@ void main() {
     expect(user.isOwner, isFalse);
     expect(user.grants, hasLength(1));
     expect(user.grants.first.capabilities, contains('agent'));
+  });
+
+  test('compareVersions handles v prefix and numeric parts', () {
+    expect(compareVersions('v1.2.0', '1.1.9'), 1);
+    expect(compareVersions('v1.0.0', '1.0.0+1'), 0);
+    expect(compareVersions('1.0.0', 'v1.0.1'), -1);
   });
 
   testWidgets('Login screen renders modern brand and form', (tester) async {

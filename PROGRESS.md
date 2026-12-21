@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 17:08 CST
+> **最后更新：** 2026-12-21 17:43 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `43414fd`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `14187d3`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 17:42 客户端自升级（GitHub Releases）
+
+- Flutter 设置页新增「软件更新」卡片：检查 GitHub Release（`https://api.github.com/repos/pcc-258/warpmesh/releases/latest`）、版本比较、更新说明、下载进度。
+- Android 端支持下载 APK 后通过系统安装器安装：`MainActivity` 新增 `installApk` MethodChannel + FileProvider + `REQUEST_INSTALL_PACKAGES`；首次需要用户在系统设置中允许安装未知应用。
+- Windows/macOS/Linux 端下载安装包并打开；Web 端打开 GitHub Releases 页面。
+- 发布工作流 `.github/workflows/release.yml` 新增 Android APK 构建与资产上传（`warpmesh-workbench-android.apk`），支持通过 Secrets 注入固定 Android 签名密钥。
+- 注意：仓库当前尚无 GitHub Release（`releases/latest` 返回 404），需要在版本号与 tag 一致后推送 `v*` 标签并发布 Release 才能检查到更新。
+- 固定签名 Secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`。未配置时工作流回退临时 debug 签名，跨版本覆盖安装可能因签名不一致失败。
 
 ### 2026-12-21 17:08 软件内「添加设备」注册引导
 
