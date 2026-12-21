@@ -56,6 +56,10 @@ func run() error {
 	updateService := flag.String("update-service", envOr("WARPMESH_NODE_UPDATE_SERVICE", ""), "systemd service name included in Node update tasks")
 	tlsCert := flag.String("tls-cert", os.Getenv("DEVICE_RELAY_TLS_CERT"), "optional TLS certificate file")
 	tlsKey := flag.String("tls-key", os.Getenv("DEVICE_RELAY_TLS_KEY"), "optional TLS private key file")
+	stunURLs := flag.String("stun-urls", envOr("WARPMESH_STUN_URLS", ""), "comma-separated STUN URLs handed to nodes and clients")
+	turnURLs := flag.String("turn-urls", envOr("WARPMESH_TURN_URLS", ""), "comma-separated TURN URLs handed to nodes and clients")
+	turnSecret := flag.String("turn-secret", envOr("WARPMESH_TURN_SECRET", ""), "shared TURN REST auth secret; required with -turn-urls")
+	turnTTL := flag.String("turn-ttl", envOr("WARPMESH_TURN_TTL", "10m"), "lifetime of minted TURN credentials")
 	flag.Parse()
 	if *updateService != "" && !server.ValidUpdateService(*updateService) {
 		return errors.New("update-service must be a plain systemd unit name")
@@ -63,6 +67,14 @@ func run() error {
 	parsedTTL, err := time.ParseDuration(*keyTTL)
 	if err != nil {
 		return fmt.Errorf("parse key-ttl: %w", err)
+	}
+	parsedTurnTTL, err := time.ParseDuration(*turnTTL)
+	if err != nil {
+		return fmt.Errorf("parse turn-ttl: %w", err)
+	}
+	parsedTURNURLs := splitList(*turnURLs)
+	if len(parsedTURNURLs) > 0 && strings.TrimSpace(*turnSecret) == "" {
+		return errors.New("turn-secret is required when turn-urls is configured")
 	}
 
 	if strings.TrimSpace(*adminToken) == "" {
@@ -104,6 +116,10 @@ func run() error {
 		KeyTTL:        parsedTTL,
 		NodeDir:       *nodeDir,
 		UpdateService: *updateService,
+		STUNURLs:      splitList(*stunURLs),
+		TURNURLs:      parsedTURNURLs,
+		TURNSecret:    *turnSecret,
+		TURNTTL:       parsedTurnTTL,
 	})
 	if err != nil {
 		return fmt.Errorf("create server: %w", err)
@@ -366,6 +382,16 @@ func envOrChain(keys ...string) string {
 		}
 	}
 	return keys[len(keys)-1]
+}
+
+func splitList(raw string) []string {
+	var out []string
+	for _, item := range strings.Split(raw, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 func displayHost(listen string) string {

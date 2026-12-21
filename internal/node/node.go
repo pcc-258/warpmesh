@@ -42,6 +42,8 @@ type Config struct {
 	AllowPaths    []string
 	Forwards      []ForwardSpec
 	STUNServers   []string
+	ICEServers    []webrtc.ICEServer
+	Agents        []AgentSpec
 	VNCPort       int
 	UIPort        int
 	UIToken       string
@@ -220,6 +222,7 @@ type Node struct {
 	uiToken           string
 	startedAt         time.Time
 	sessions          map[string]*TermSession
+	agentSessions     map[string]*TermSession
 	uploads           map[string]*os.File
 	forwards          map[string]*forwardConn
 	forwardPending    map[string]chan protocol.Message
@@ -232,6 +235,8 @@ type Node struct {
 	localConns        map[string]net.Conn
 	pendingData       map[string][][]byte
 	mu                sync.Mutex
+	rtcMu             sync.RWMutex
+	rtcConfig         []webrtc.ICEServer
 	ws                *websocket.Conn
 	writeMu           sync.Mutex
 	forwardListeners  map[string]*forwardListener
@@ -278,12 +283,8 @@ func New(cfg Config) (*Node, error) {
 			cfg.AllowPaths = []string{home}
 		}
 	}
-	if len(cfg.STUNServers) == 0 {
-		cfg.STUNServers = []string{
-			"stun:stun.l.google.com:19302",
-			"stun:stun.miwifi.com:3478",
-			"stun:stun.chat.bilibili.com:3478",
-		}
+	if len(cfg.Agents) == 0 {
+		cfg.Agents = defaultAgentSpecs(cfg.Shell)
 	}
 	if cfg.VNCPort == 0 {
 		cfg.VNCPort = 5900
@@ -300,6 +301,8 @@ func New(cfg Config) (*Node, error) {
 		uiToken:           cfg.UIToken,
 		startedAt:         time.Now(),
 		sessions:          make(map[string]*TermSession),
+		agentSessions:     make(map[string]*TermSession),
+		rtcConfig:         append([]webrtc.ICEServer(nil), cfg.ICEServers...),
 		uploads:           make(map[string]*os.File),
 		forwards:          make(map[string]*forwardConn),
 		forwardPending:    make(map[string]chan protocol.Message),
@@ -352,6 +355,7 @@ func (a *Node) connectOnce() error {
 	if err != nil {
 		return err
 	}
+	a.refreshRTCConfig()
 
 	dialer := websocket.DefaultDialer
 	if a.cfg.Insecure {
@@ -393,11 +397,15 @@ func (a *Node) connectOnce() error {
 	defer close(statusDone)
 	safeGo("device capabilities", func() {
 		ticker := time.NewTicker(15 * time.Second)
+		rtcTicker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
+		defer rtcTicker.Stop()
 		for {
 			select {
 			case <-statusDone:
 				return
+			case <-rtcTicker.C:
+				a.refreshRTCConfig()
 			case <-ticker.C:
 				if err := a.sendOn(ws, protocol.Message{
 					Type:          protocol.TypeStatus,
@@ -503,6 +511,22 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 			return session.Close()
 		}
 		return nil
+	case protocol.TypeAgentList:
+		return a.handleAgentList(msg)
+	case protocol.TypeAgentStart:
+		return a.handleAgentStart(msg)
+	case protocol.TypeAgentInput:
+		return a.handleAgentInput(msg)
+	case protocol.TypeAgentResize:
+		return a.handleAgentResize(msg)
+	case protocol.TypeAgentInterrupt:
+		return a.handleAgentInterrupt(msg)
+	case protocol.TypeAgentClose, protocol.TypeAgentExit:
+		return a.handleAgentClose(msg)
+	case protocol.TypeBrowserOpen:
+		return a.handleBrowserOpen(msg)
+	case protocol.TypeMediaPlay:
+		return a.handleMediaPlay(msg)
 	case protocol.TypeFileUpload:
 		name := filepath.Base(msg.Name)
 		dir := filepath.Join(a.cfg.DataDir, "uploads")
@@ -1173,6 +1197,7 @@ func (a *Node) sendOn(ws *websocket.Conn, v any) error {
 func (a *Node) cleanupSessions() {
 	a.mu.Lock()
 	sessions := a.sessions
+	agentSessions := a.agentSessions
 	uploads := a.uploads
 	forwards := a.forwards
 	peerConns := a.peerConns
@@ -1180,6 +1205,7 @@ func (a *Node) cleanupSessions() {
 	browserChannels := a.browserChannels
 	localConns := a.localConns
 	a.sessions = make(map[string]*TermSession)
+	a.agentSessions = make(map[string]*TermSession)
 	a.uploads = make(map[string]*os.File)
 	a.forwards = make(map[string]*forwardConn)
 	a.peerConns = make(map[string]*webrtc.PeerConnection)
@@ -1193,6 +1219,9 @@ func (a *Node) cleanupSessions() {
 	clear(a.directPending)
 	a.mu.Unlock()
 	for _, session := range sessions {
+		_ = session.Close()
+	}
+	for _, session := range agentSessions {
 		_ = session.Close()
 	}
 	for _, f := range uploads {

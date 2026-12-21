@@ -8,10 +8,39 @@ import "encoding/base64"
 // Desktop means the local VNC endpoint is reachable, not that a user session
 // or operating-system capture permission has been verified.
 type DeviceCapabilities struct {
-	Terminal    bool   `json:"terminal"`
-	Files       bool   `json:"files"`
-	Desktop     bool   `json:"desktop"`
-	DesktopHint string `json:"desktopHint"`
+	Terminal        bool   `json:"terminal"`
+	Files           bool   `json:"files"`
+	Desktop         bool   `json:"desktop"`
+	DesktopHint     string `json:"desktopHint,omitempty"`
+	Agents          bool   `json:"agents,omitempty"`
+	AgentsHint      string `json:"agentsHint,omitempty"`
+	ScreenMedia     bool   `json:"screenMedia,omitempty"`
+	ScreenMediaHint string `json:"screenMediaHint,omitempty"`
+	Browser         bool   `json:"browser,omitempty"`
+	Media           bool   `json:"media,omitempty"`
+}
+
+// AgentInfo describes one agent adapter exposed by a node.
+type AgentInfo struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Kind      string `json:"kind"`
+	Available bool   `json:"available"`
+	Hint      string `json:"hint,omitempty"`
+}
+
+// ICEServer is one WebRTC ICE server entry returned by the control plane.
+// Credentials are short-lived TURN credentials, never long-term secrets.
+type ICEServer struct {
+	URLs       []string `json:"urls"`
+	Username   string   `json:"username,omitempty"`
+	Credential string   `json:"credential,omitempty"`
+}
+
+// RTCConfig is returned by /api/rtc-config and /api/node-rtc-config.
+type RTCConfig struct {
+	ICEServers []ICEServer `json:"iceServers"`
+	TTL        int         `json:"ttl,omitempty"`
 }
 
 // Message is the shared envelope for all WebSocket traffic.
@@ -56,6 +85,16 @@ type Message struct {
 	Service string `json:"service,omitempty"`
 
 	Entries []FileEntry `json:"entries,omitempty"`
+
+	// Agent sessions.
+	AgentID   string      `json:"agentId,omitempty"`
+	AgentName string      `json:"agentName,omitempty"`
+	AgentKind string      `json:"agentKind,omitempty"`
+	Agents    []AgentInfo `json:"agents,omitempty"`
+	Seq       int64       `json:"seq,omitempty"`
+
+	// RTC configuration pushed by the server.
+	RTCConfig *RTCConfig `json:"rtcConfig,omitempty"`
 }
 
 // FileEntry describes one file system object on a managed device.
@@ -115,6 +154,24 @@ const (
 	TypeScreenError     = "screen:error"
 	TypeNodeUpdate      = "node:update"
 	TypeNodeUpdateState = "node:update:state"
+
+	// Agent sessions.
+	TypeAgentList       = "agent:list"
+	TypeAgentListResult = "agent:list:result"
+	TypeAgentStart      = "agent:start"
+	TypeAgentStarted    = "agent:started"
+	TypeAgentInput      = "agent:input"
+	TypeAgentOutput     = "agent:output"
+	TypeAgentResize     = "agent:resize"
+	TypeAgentInterrupt  = "agent:interrupt"
+	TypeAgentClose      = "agent:close"
+	TypeAgentExit       = "agent:exit"
+	TypeAgentError      = "agent:error"
+
+	// Node-side simple actions.
+	TypeBrowserOpen = "browser:open"
+	TypeMediaPlay   = "media:play"
+	TypeRPCResult   = "rpc:result"
 )
 
 // EncodeData base64-encodes raw bytes for JSON transport.

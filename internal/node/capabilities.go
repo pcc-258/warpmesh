@@ -10,7 +10,18 @@ import (
 )
 
 func (a *Node) capabilities() *protocol.DeviceCapabilities {
-	c := &protocol.DeviceCapabilities{Terminal: true, Files: true}
+	c := &protocol.DeviceCapabilities{
+		Terminal:        true,
+		Files:           true,
+		Agents:          len(a.cfg.Agents) > 0,
+		Browser:         true,
+		Media:           true,
+		ScreenMedia:     false,
+		ScreenMediaHint: "Native screen media is not enabled in this node build yet; VNC fallback remains available.",
+	}
+	if len(a.cfg.Agents) > 0 {
+		c.AgentsHint = fmt.Sprintf("%d agent adapters configured", len(a.cfg.Agents))
+	}
 	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", a.cfg.VNCPort), 500*time.Millisecond)
 	if err == nil {
 		_ = conn.Close()

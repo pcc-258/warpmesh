@@ -36,6 +36,10 @@ type Config struct {
 	KeyTTL        time.Duration
 	NodeDir       string
 	UpdateService string
+	STUNURLs      []string
+	TURNURLs      []string
+	TURNSecret    string
+	TURNTTL       time.Duration
 }
 
 type nodeConn struct {
@@ -159,6 +163,7 @@ type Server struct {
 	nodes         map[string]*nodeConn
 	sessionsMu    sync.RWMutex
 	terms         map[string]*termSession
+	agents        map[string]*termSession
 	files         map[string]*fileSession
 	managers      map[string]*managerSession
 	forwards      map[string]*forwardSession
@@ -200,6 +205,7 @@ func NewServer(cfg Config) (*Server, error) {
 		},
 		nodes:         make(map[string]*nodeConn),
 		terms:         make(map[string]*termSession),
+		agents:        make(map[string]*termSession),
 		files:         make(map[string]*fileSession),
 		managers:      make(map[string]*managerSession),
 		forwards:      make(map[string]*forwardSession),
@@ -301,10 +307,13 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/forward-grants", s.handleForwardGrants)
 	mux.HandleFunc("/api/automation/capabilities", s.handleAutomationCapabilities)
 	mux.HandleFunc("/api/automation/ai-guide", s.handleAutomationAIGuide)
+	mux.HandleFunc("/api/rtc-config", s.handleRTCConfig)
 	if includeNode {
+		mux.HandleFunc("/api/node-rtc-config", s.handleNodeRTCConfig)
 		mux.HandleFunc("/ws/node", s.handleNodeWS)
 	}
 	mux.HandleFunc("/ws/terminal", s.handleTerminalWS)
+	mux.HandleFunc("/ws/agent", s.handleAgentWS)
 	mux.HandleFunc("/ws/file", s.handleFileWS)
 	mux.HandleFunc("/ws/files", s.handleFilesWS)
 	mux.HandleFunc("/ws/screen", s.handleScreenWS)
@@ -320,6 +329,7 @@ func (s *Server) NodeHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/node-config", s.handleNodeConfig)
+	mux.HandleFunc("/api/node-rtc-config", s.handleNodeRTCConfig)
 	mux.HandleFunc("/ws/node", s.handleNodeWS)
 	mux.HandleFunc("/ws/screen-link", s.handleScreenLinkWS)
 	return s.withRequestLog(mux)
@@ -347,6 +357,9 @@ func (s *Server) closeWebSockets() {
 	s.sessionsMu.Lock()
 	var conns []*websocket.Conn
 	for _, sess := range s.terms {
+		conns = append(conns, sess.browser)
+	}
+	for _, sess := range s.agents {
 		conns = append(conns, sess.browser)
 	}
 	for _, sess := range s.screens {

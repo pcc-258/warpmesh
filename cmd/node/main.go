@@ -64,6 +64,7 @@ func main() {
 	uiPort := flag.Int("ui-port", envInt("WARPMESH_NODE_UI_PORT", 9876), "local web UI port, 0 to disable")
 	autoVNC := flag.Bool("auto-vnc", envOr("WARPMESH_NODE_AUTO_VNC", "1") != "0", "auto start a local VNC server for remote desktop")
 	updateService := flag.String("update-service", envOr("WARPMESH_NODE_UPDATE_SERVICE", ""), "systemd service to restart after a staged update")
+	agentsJSON := flag.String("agents", envOr("WARPMESH_NODE_AGENTS", ""), "JSON array of agent specs: [{id,name,kind,command,cwd}]")
 	flag.Parse()
 
 	serverEndpoint := *serverURL
@@ -94,6 +95,12 @@ func main() {
 			stunServers = append(stunServers, s)
 		}
 	}
+	var agents []node.AgentSpec
+	if strings.TrimSpace(*agentsJSON) != "" {
+		if err := json.Unmarshal([]byte(*agentsJSON), &agents); err != nil {
+			log.Fatalf("parse -agents: %v", err)
+		}
+	}
 	a, err := node.New(node.Config{
 		ServerURL:     serverEndpoint,
 		Token:         *token,
@@ -105,6 +112,7 @@ func main() {
 		AllowPaths:    paths,
 		Forwards:      forwards,
 		STUNServers:   stunServers,
+		Agents:        agents,
 		VNCPort:       *vncPort,
 		UIPort:        *uiPort,
 		UpdateService: *updateService,

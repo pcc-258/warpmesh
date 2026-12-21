@@ -170,6 +170,7 @@ func (s *Server) handleNodeWS(w http.ResponseWriter, r *http.Request) {
 		// sessions; a replaced connection must leave the new one untouched.
 		s.closeNodeForwards(hello.DeviceID)
 		s.closeNodeScreens(hello.DeviceID)
+		s.closeNodeAgents(hello.DeviceID)
 		_ = s.reg.RecordAudit(hello.DeviceID, "node.offline", hello.DeviceID, "")
 		s.logf("node offline: %s", hello.DeviceID)
 		return
@@ -196,6 +197,22 @@ func (s *Server) routeNodeMessage(deviceID string, msg protocol.Message) {
 	case protocol.TypeNodeUpdateState:
 		_ = s.reg.SetUpdateState(deviceID, msg.UpdateState, msg.UpdateVersion, msg.UpdateError, msg.UpdateService)
 		return
+	case protocol.TypeAgentListResult, protocol.TypeAgentStarted, protocol.TypeAgentOutput,
+		protocol.TypeAgentExit, protocol.TypeAgentError, protocol.TypeRPCResult:
+		s.sessionsMu.RLock()
+		sess := s.agents[msg.SessionID]
+		s.sessionsMu.RUnlock()
+		if sess == nil || sess.deviceID != deviceID {
+			return
+		}
+		if msg.Type == protocol.TypeAgentOutput && sess.traffic != nil {
+			if raw, err := protocol.DecodeData(msg.Data); err == nil {
+				sess.traffic.Add(0, int64(len(raw)))
+			}
+		}
+		if err := sess.write(msg); err != nil {
+			_ = sess.browser.Close()
+		}
 	case protocol.TypeTermOutput, protocol.TypeTermExit, protocol.TypeTermError:
 		s.sessionsMu.RLock()
 		sess := s.terms[msg.SessionID]

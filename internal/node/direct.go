@@ -226,10 +226,16 @@ func (a *Node) sendSignaling(msgType, sessionID string, desc webrtc.SessionDescr
 }
 
 func (a *Node) iceServers() []webrtc.ICEServer {
+	a.rtcMu.RLock()
+	cached := append([]webrtc.ICEServer(nil), a.rtcConfig...)
+	a.rtcMu.RUnlock()
+	if len(cached) > 0 {
+		return cached
+	}
 	if len(a.cfg.STUNServers) == 0 {
 		return nil
 	}
-	return []webrtc.ICEServer{{URLs: a.cfg.STUNServers}}
+	return []webrtc.ICEServer{{URLs: append([]string(nil), a.cfg.STUNServers...)}}
 }
 
 func (a *Node) copyLocalToChannel(sessionID string, conn net.Conn, dc *webrtc.DataChannel) {

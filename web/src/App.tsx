@@ -137,15 +137,21 @@ function pageFromPath(path: string): Page {
   return PAGES_BY_PATH[normalizedPath(path)] ?? "dashboard";
 }
 
-const RTC_STUN_SERVERS = [
-  "stun:stun.l.google.com:19302",
-  "stun:stun.miwifi.com:3478",
-  "stun:stun.chat.bilibili.com:3478",
-];
+let rtcConfigPromise: Promise<RTCIceServer[]> | null = null;
+
+async function loadIceServers(): Promise<RTCIceServer[]> {
+  if (!rtcConfigPromise) {
+    rtcConfigPromise = fetch("/api/rtc-config", { credentials: "include" })
+      .then((response) => (response.ok ? response.json() : { iceServers: [] }))
+      .then((value: { iceServers?: RTCIceServer[] }) => value.iceServers ?? [])
+      .catch(() => []);
+  }
+  return rtcConfigPromise;
+}
 
 type BrowserRTC = { peer: RTCPeerConnection; channel: RTCDataChannel };
 
-function createBrowserRTC(
+async function createBrowserRTC(
   socket: WebSocket,
   service: "terminal" | "desktop",
   handlers: {
@@ -153,9 +159,9 @@ function createBrowserRTC(
     onLocalCandidate?: () => void;
     onStateChange?: (state: RTCPeerConnectionState) => void;
   } = {},
-): BrowserRTC {
+): Promise<BrowserRTC> {
   const peer = new RTCPeerConnection({
-    iceServers: [{ urls: RTC_STUN_SERVERS }],
+    iceServers: await loadIceServers(),
     iceCandidatePoolSize: 2,
   });
   const channel = peer.createDataChannel("warpmesh");
@@ -1410,13 +1416,13 @@ function TerminalView({ device, onBack }: { device: Device; onBack: () => void }
       }
     };
 
-    socket.onopen = () => {
+    socket.onopen = async () => {
       if (disposed) return;
       term.focus();
       startBudget(DIRECT_BUDGET_MS);
       directDeadline.arm(DIRECT_BUDGET_MS, startFallback);
       try {
-        rtc = createBrowserRTC(socket, "terminal", {
+        rtc = await createBrowserRTC(socket, "terminal", {
           onFailure: () => startFallback(true),
           onLocalCandidate: noteLocalCandidate,
           onStateChange: (state) => {
@@ -1672,12 +1678,12 @@ function DesktopView({ device, onBack }: { device: Device; onBack: () => void })
           attachRFB(rtc.channel, "direct");
         };
 
-        socket.onopen = () => {
+        socket.onopen = async () => {
           if (disposed) return;
           startBudget(DIRECT_BUDGET_MS);
           directDeadline.arm(DIRECT_BUDGET_MS, startFallback);
           try {
-            rtc = createBrowserRTC(socket!, "desktop", {
+            rtc = await createBrowserRTC(socket!, "desktop", {
               onFailure: () => startFallback(true),
               onLocalCandidate: noteLocalCandidate,
               onStateChange: (state) => {
