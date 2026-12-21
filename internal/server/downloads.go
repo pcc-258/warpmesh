@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-var nodePlatforms = []string{"linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64", "windows-amd64"}
+var nodePlatforms = []string{"linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64", "windows-amd64", "windows-arm64"}
 
 func (s *Server) handleNodeDownloads(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.authenticate(r); !ok {

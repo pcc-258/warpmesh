@@ -46,6 +46,7 @@ build-linux:
 
 build-node-windows:
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="$(BUILD_INFO)" -o bin/warpmesh-node-windows-amd64.exe ./cmd/node
+	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -ldflags="$(BUILD_INFO)" -o bin/warpmesh-node-windows-arm64.exe ./cmd/node
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui $(BUILD_INFO)" -o bin/warpmesh-client.exe ./cmd/windowsclient
 
 build-node-darwin:
