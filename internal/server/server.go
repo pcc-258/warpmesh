@@ -233,6 +233,7 @@ func (s *Server) sweepAuthState() {
 		}
 	}
 	s.sessionsMu.Unlock()
+	_ = s.reg.CleanupExpiredSessions(now)
 
 	s.loginMu.Lock()
 	for key, attempt := range s.loginAttempts {
@@ -498,8 +499,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "session creation failed"})
 		return
 	}
+	expiresAt := time.Now().Add(sessionTTL)
+	if err := s.reg.SaveSession(token, user.Username, expiresAt); err != nil {
+		s.logf("persist session for %s: %v", user.Username, err)
+	}
 	s.sessionsMu.Lock()
-	s.sessions[token] = sessionEntry{username: user.Username, expiresAt: time.Now().Add(24 * time.Hour)}
+	s.sessions[token] = sessionEntry{username: user.Username, expiresAt: expiresAt}
 	s.sessionsMu.Unlock()
 	// The cookie is the primary credential; the JSON token is still returned
 	// for CLI clients that authenticate with a header.
@@ -532,6 +537,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		delete(s.sessions, token)
 	}
 	s.sessionsMu.Unlock()
+	_ = s.reg.DeleteSession(token)
 	if username != "" {
 		_ = s.reg.RecordAudit(username, "logout", username, "")
 	}
@@ -576,34 +582,64 @@ func (s *Server) authenticate(r *http.Request) (string, bool) {
 }
 
 func (s *Server) validSession(token string) (string, bool) {
+	if token == "" {
+		return "", false
+	}
+	now := time.Now()
 	s.sessionsMu.RLock()
 	entry, ok := s.sessions[token]
 	s.sessionsMu.RUnlock()
-	if !ok || time.Now().After(entry.expiresAt) {
-		if ok {
-			s.sessionsMu.Lock()
-			delete(s.sessions, token)
-			s.sessionsMu.Unlock()
-		}
+	if ok && now.After(entry.expiresAt) {
+		s.dropSession(token)
 		return "", false
+	}
+	if !ok {
+		// The session map is per-process; after a restart, recover the
+		// persisted session from SQLite before forcing a new login.
+		username, expiresAt, found, err := s.reg.GetSession(token)
+		if err != nil || !found {
+			return "", false
+		}
+		if now.After(expiresAt) {
+			_ = s.reg.DeleteSession(token)
+			return "", false
+		}
+		entry = sessionEntry{username: username, expiresAt: expiresAt}
+		s.sessionsMu.Lock()
+		s.sessions[token] = entry
+		s.sessionsMu.Unlock()
+		ok = true
 	}
 	user, err := s.reg.GetUser(entry.username)
 	if err != nil {
-		// The account no longer exists (deleted or renamed): the session must
-		// not survive it. Previously this fell through and stayed valid until
-		// its 24h expiry.
-		s.sessionsMu.Lock()
-		delete(s.sessions, token)
-		s.sessionsMu.Unlock()
+		s.dropSession(token)
 		return "", false
 	}
-	if !user.ExpiresAt.IsZero() && time.Now().After(user.ExpiresAt) {
-		s.sessionsMu.Lock()
-		delete(s.sessions, token)
-		s.sessionsMu.Unlock()
+	if !user.ExpiresAt.IsZero() && now.After(user.ExpiresAt) {
+		s.dropSession(token)
 		return "", false
 	}
 	return entry.username, true
+}
+
+func (s *Server) dropSession(token string) {
+	s.sessionsMu.Lock()
+	delete(s.sessions, token)
+	s.sessionsMu.Unlock()
+	_ = s.reg.DeleteSession(token)
+}
+
+// invalidateUserSessions removes every in-memory and persisted session for an
+// account after deletion or a password change.
+func (s *Server) invalidateUserSessions(username string) {
+	s.sessionsMu.Lock()
+	for token, entry := range s.sessions {
+		if entry.username == username {
+			delete(s.sessions, token)
+		}
+	}
+	s.sessionsMu.Unlock()
+	_ = s.reg.DeleteSessionsForUser(username)
 }
 
 func (s *Server) actorInfo(actor string) (User, bool) {

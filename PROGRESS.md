@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 17:43 CST
+> **最后更新：** 2026-12-21 17:47 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `14187d3`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `113e594`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 17:46 会话持久化（服务器重启不掉登录）
+
+- 根因：控制面只把用户会话放在内存 `s.sessions` map 中，服务端每次重启（包括部署）都会清空，手机端随后收到 401 并清掉本地 token。
+- 修复：SQLite 新增 `sessions` 表（只存 token 的 SHA-256 哈希、username、expires_at）；登录写入、登出删除、过期清理；`validSession` 在内存未命中时从 SQLite 恢复，手机/桌面 token 跨服务端重启保持有效。
+- 会话 TTL 从 24 小时调整为 30 天，HttpOnly Cookie 增加 MaxAge/Expires（30 天）。
+- 用户密码修改或账户删除会失效该用户所有内存与持久化会话。
+- 新增 `TestSessionSurvivesServerRestart`：登录 → 关闭服务 → 同数据目录重启 → 原 token 访问 `/api/devices` 返回 200；登出后返回 401。
+- VPS 实测：登录取得 token → `systemctl restart warpmesh` → 同一 token 访问 `/api/devices` 返回 200。
 
 ### 2026-12-21 17:42 客户端自升级（GitHub Releases）
 

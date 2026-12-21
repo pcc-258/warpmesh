@@ -159,6 +159,14 @@ CREATE TABLE IF NOT EXISTS users (
 	grants        TEXT NOT NULL DEFAULT '[]'
 );
 
+CREATE TABLE IF NOT EXISTS sessions (
+	token_hash   TEXT PRIMARY KEY,
+	username     TEXT NOT NULL,
+	expires_at   TEXT NOT NULL,
+	created_at   TEXT NOT NULL,
+	last_seen_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS device_keys (
 	device_id  TEXT PRIMARY KEY,
 	token_hash TEXT NOT NULL,
@@ -787,6 +795,73 @@ func (r *Registry) TransferOwnerTo(target string) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+func sessionTokenHash(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// SaveSession persists a console session so server restarts do not sign out
+// mobile and desktop clients. Only the token hash is stored.
+func (r *Registry) SaveSession(token, username string, expiresAt time.Time) error {
+	now := time.Now().UTC()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.Exec(`INSERT INTO sessions (token_hash, username, expires_at, created_at, last_seen_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(token_hash) DO UPDATE SET username = excluded.username, expires_at = excluded.expires_at, last_seen_at = excluded.last_seen_at`,
+		sessionTokenHash(token), username, expiresAt.UTC().Format(time.RFC3339Nano), now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
+	return err
+}
+
+// GetSession looks up a persisted session by raw token.
+func (r *Registry) GetSession(token string) (string, time.Time, bool, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var username, expires string
+	err := r.db.QueryRow("SELECT username, expires_at FROM sessions WHERE token_hash = ?", sessionTokenHash(token)).Scan(&username, &expires)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", time.Time{}, false, nil
+		}
+		return "", time.Time{}, false, err
+	}
+	expiresAt, parseErr := time.Parse(time.RFC3339Nano, expires)
+	if parseErr != nil {
+		return "", time.Time{}, false, parseErr
+	}
+	return username, expiresAt, true, nil
+}
+
+func (r *Registry) TouchSession(token string, expiresAt time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.Exec("UPDATE sessions SET expires_at = ?, last_seen_at = ? WHERE token_hash = ?",
+		expiresAt.UTC().Format(time.RFC3339Nano), time.Now().UTC().Format(time.RFC3339Nano), sessionTokenHash(token))
+	return err
+}
+
+func (r *Registry) DeleteSession(token string) error {
+	hash := sessionTokenHash(token)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.Exec("DELETE FROM sessions WHERE token_hash = ?", hash)
+	return err
+}
+
+func (r *Registry) DeleteSessionsForUser(username string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.Exec("DELETE FROM sessions WHERE username = ?", username)
+	return err
+}
+
+func (r *Registry) CleanupExpiredSessions(now time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.Exec("DELETE FROM sessions WHERE expires_at <= ?", now.UTC().Format(time.RFC3339Nano))
+	return err
 }
 
 func formatTime(t time.Time) string {

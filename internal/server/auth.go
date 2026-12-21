@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -22,6 +23,10 @@ const sessionCookieName = "warpmesh_session"
 // sessionCookiePath scopes the cookie to the whole console.
 const sessionCookiePath = "/"
 
+// sessionTTL keeps a logged-in mobile/desktop client signed in across server
+// restarts and normal daily use.
+const sessionTTL = 30 * 24 * time.Hour
+
 // setSessionCookie writes the session token as a SameSite=Strict cookie.
 //
 // Strict is the CSRF defence: the browser will not attach it to any
@@ -35,6 +40,8 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
 		HttpOnly: true,
 		Secure:   r.TLS != nil,
 		SameSite: http.SameSiteStrictMode,
+		MaxAge:   int(sessionTTL.Seconds()),
+		Expires:  time.Now().Add(sessionTTL),
 	})
 }
 

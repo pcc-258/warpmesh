@@ -134,6 +134,9 @@ func (s *Server) handleUserByUsername(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, status, map[string]any{"error": err.Error()})
 			return
 		}
+		if req.Password != nil {
+			s.invalidateUserSessions(username)
+		}
 		_ = s.reg.RecordAudit(actor, "user.update", username, "")
 		writeJSON(w, http.StatusOK, map[string]any{"username": username})
 	case http.MethodDelete:
@@ -158,6 +161,7 @@ func (s *Server) handleUserByUsername(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
 			return
 		}
+		s.invalidateUserSessions(username)
 		_ = s.reg.RecordAudit(actor, "user.delete", username, "")
 		w.WriteHeader(http.StatusNoContent)
 	default:
