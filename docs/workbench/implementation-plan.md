@@ -23,7 +23,7 @@
 - [x] `cmd/server` 增加命令行/环境变量参数。
 - [x] Node 连接时拉取 ICE 配置并缓存；`iceServers()` 使用动态配置。
 - [x] 删除 Node 与 Web 中公共 STUN 默认值。
-- [ ] 部署文档补充 coturn 配置与端口（待 VPS 部署阶段）。
+- [ ] 部署文档补充 coturn 配置与端口（服务器与 Flutter Web 已部署，coturn 待部署）。
 - 验收：强制中继可连通；抓包看到 TURN/SRTP 密文；无第三方 STUN 请求。
 
 ### W2 Agent 网关（首个核心纵向切片）
@@ -58,7 +58,7 @@
 - [ ] 文件下载/上传在 Flutter 客户端接入。
 - [ ] `browser.open` / `media.play`。
 - [x] Go 服务端支持 `-workbench-dir` 与 `/workbench/` 托管 Flutter Web（静态资源与 SPA 回退）。
-- [ ] Flutter Web 实际构建并部署到 VPS。
+- [x] Flutter Web 实际构建并部署到 VPS（`https://warpmesh.duckdns.org/workbench/`）。
 - [ ] 设置页：常驻/开机启动、VNC 回退、中继偏好、剪贴板预留。
 - 验收：无桌面 VPS 通过浏览器使用 Agent、文件、终端；媒体可在目标机播放并远程查看。
 

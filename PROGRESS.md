@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 15:50 CST  
+> **最后更新：** 2026-12-21 16:05 CST  
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `8b9e5a0`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `750f3a1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -13,7 +13,7 @@
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | W0 | 设计文档、Flutter 工程、工作分支 | ✅ 完成 |
-| W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ 后端完成，VPS 部署待做 |
+| W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ 后端完成；服务器/Flutter Web 已部署，coturn 待做 |
 | W2 | Agent 网关、Flutter 登录/设备/Agent 页面 | ✅ 完成首版 |
 | W3 | 唯一 Owner、细粒度权限模型、用户管理 UI、越权测试 | ✅ 完成 |
 | W4 | `screen-media` 远程桌面 WebRTC | ⏳ 后端协议/服务端基础开始 |
@@ -75,6 +75,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 16:01 原型部署到 VPS
+
+- 目标：`https://warpmesh.duckdns.org/workbench/`（Flutter Web 原型；旧 React 控制台仍在根路径 `/`）。
+- 服务端：`/opt/warpmesh/warpmesh-server`，systemd drop-in `20-workbench.conf` 增加 `-workbench-dir /opt/warpmesh/workbench`。
+- Node 下载目录 `/opt/warpmesh/nodes` 已更新，新增 `windows-arm64`。
+- 备份：`/opt/warpmesh/backups/deploy-workbench-20261221-160106`（旧二进制、unit、drop-in、nodes 目录）。
+- 验证（VPS 本机与 Host 头）：`/api/health` = `{"status":"ok"}`，`/workbench/` = 200，`main.dart.js` = 200，`/api/rtc-config` 未登录 = 401。
+- 当前开发网络直连公网域名出现连接重置；VPS 本机经公网 IP / 域名访问成功，需在手机/个人网络侧再确认。
 
 ---
 
