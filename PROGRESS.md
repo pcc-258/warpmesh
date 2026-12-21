@@ -84,6 +84,7 @@
 - Flutter 新增远程桌面页面 `ScreenMediaScreen`：显示 JPEG 帧、点击/拖动/滚动、文本输入、Enter/Esc/Tab、连接状态与错误提示；设备详情桌面入口改为该页面，capability 需 `screenMedia`。
 - 服务端新增 `screen-media:frame` 路由；Flutter Web 与服务端已重新部署。
 - 端到端验证：本地探针收到 `screen-media:frame`，221,723 字节，1440x931 JPEG；Agent list（Shell/Codex 可用，DSH 缺 CLI）与文件列表（`/Users/chencheng.peng` 186 项）仍通过。
+- 输入注入验证：直接调用 `warpmesh-input pointer move 0.5 0.5` 与 `0.2 0.2`，光标坐标分别落到 `864,558.5` 与 `345.6,223.4`，CGEvent 注入生效。
 - 当前原型限制：1 fps JPEG 帧而非 WebRTC 视频；输入注入需要 macOS 辅助功能权限，屏幕采集需要屏幕录制权限；Windows/Linux 采集尚未实现。
 
 ### 2026-12-21 18:00 macOS 临时 App 与当前测试缺口
