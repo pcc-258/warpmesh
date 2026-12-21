@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:28 CST
+> **最后更新：** 2026-12-21 18:34 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `00780a1`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `425fc5f`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:33 修复 Flutter Web 更新缓存（“怎么没改”）
+
+- 根因：新构建已同步到 VPS，但 Flutter Web 的旧 service worker + `main.dart.js` 一年/一小时缓存持续返回旧界面，用户刷新仍看到旧终端。
+- 修复：构建脚本 `client/tool/build_web.sh` 删除 `flutter_service_worker.js` 并将 bootstrap 的 `serviceWorkerSettings` 置为 null；`web/index.html` 启动时注销旧 SW 并清空 caches。
+- 服务端 `handleWorkbench` 对所有工作台资源改为 `Cache-Control: no-store, no-cache, must-revalidate`；`/flutter_service_worker.js` 返回 404，避免旧 SW 拿到 index.html。
+- macOS 壳应用改为 `reloadIgnoringLocalAndRemoteCacheData` 启动加载、Cmd+R 使用 `reloadFromOrigin()`；已重新安装并重启。
+- VPS 已重新部署服务端与 Web；`sw_status=404`，`cache-control: no-store`。
 
 ### 2026-12-21 18:27 终端升级为 xterm 仿真器
 

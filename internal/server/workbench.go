@@ -36,6 +36,12 @@ func (s *Server) handleWorkbench(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if rel == "flutter_service_worker.js" {
+		// The client no longer ships Flutter's legacy service worker; a stale
+		// registration must see a missing script instead of index.html.
+		http.NotFound(w, r)
+		return
+	}
 	raw, err := fs.ReadFile(s.cfg.WorkbenchFS, rel)
 	if err != nil {
 		rel = "index.html"
@@ -48,11 +54,9 @@ func (s *Server) handleWorkbench(w http.ResponseWriter, r *http.Request) {
 	if ctype := mime.TypeByExtension(filepath.Ext(rel)); ctype != "" {
 		w.Header().Set("Content-Type", ctype)
 	}
-	if rel == "index.html" {
-		w.Header().Set("Cache-Control", "no-cache")
-	} else {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-	}
+	// The Flutter build filename is stable (main.dart.js), so a long-lived
+	// cache serves old UI after deploy. Keep every workbench asset revalidated.
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodHead {
 		return

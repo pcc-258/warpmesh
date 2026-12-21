@@ -43,6 +43,20 @@
 
   <title>WarpMesh</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    // Always run the latest Flutter build: drop any legacy service worker and
+    // its cached assets before the bootstrap script starts.
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (registrations) {
+          registrations.forEach(function (registration) { registration.unregister(); });
+        });
+      }
+      if (window.caches) {
+        caches.keys().then(function (keys) { keys.forEach(function (key) { caches.delete(key); }); });
+      }
+    })();
+  </script>
 </head>
 <body>
   <!--
