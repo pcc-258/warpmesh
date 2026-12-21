@@ -305,7 +305,7 @@ class SettingsPage extends StatelessWidget {
               const SizedBox(height: 22),
               _SectionTitle(label: '软件更新'),
               const SizedBox(height: 10),
-              const UpdateCard(),
+              UpdateCard(controller: controller),
               const SizedBox(height: 22),
               _SectionTitle(label: '关于'),
               const SizedBox(height: 10),

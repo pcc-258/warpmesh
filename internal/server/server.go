@@ -38,6 +38,9 @@ type Config struct {
 	TURNURLs      []string
 	TURNSecret    string
 	TURNTTL       time.Duration
+	GitHubRepo    string
+	GitHubAPIBase string
+	GitHubWebBase string
 }
 
 type nodeConn struct {
@@ -171,6 +174,10 @@ type Server struct {
 	loginMu       sync.Mutex
 	loginAttempts map[string]loginAttempt
 	tickets       *ticketStore
+	releaseMu     sync.Mutex
+	releaseAt     time.Time
+	releaseRaw    []byte
+	releaseErr    int
 	stop          chan struct{}
 	stopOnce      sync.Once
 	// wsWG tracks every WebSocket handler. Their teardown writes to the registry
@@ -299,6 +306,7 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/users", s.handleUsers)
 	mux.HandleFunc("/api/users/", s.handleUserByUsername)
 	mux.HandleFunc("/api/user-capabilities", s.handleUserCapabilities)
+	mux.HandleFunc("/api/latest-release", s.handleLatestRelease)
 	mux.HandleFunc("/api/audit", s.handleAudit)
 	mux.HandleFunc("/api/node-config", s.handleNodeConfig)
 	mux.HandleFunc("/api/ws-ticket", s.handleWSTicket)

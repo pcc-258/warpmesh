@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:58 CST
+> **最后更新：** 2026-12-21 19:04 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `2d1549c`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `ffa3b87`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 19:03 修复更新检查 403：服务端代理 GitHub Releases
+
+- 原因：Flutter 直接请求 `api.github.com/repos/pcc-258/warpmesh/releases/latest`，GitHub 未认证 API 按出口 IP 限制 60 次/小时，VPS/共享出口触发 403（`GitHub API 请求受限`）。
+- 修复：服务端新增 `GET /api/latest-release`，代理 GitHub Releases 并缓存 5 分钟；GitHub API 404/403 时回退到 `https://github.com/pcc-258/warpmesh/releases/latest` 的 302 `Location` 提取 tag 并构造 Android APK 资产 URL；无 Release 时明确返回 404。
+- Flutter `UpdateService` 改为调用当前服务器 `/api/latest-release`，不再直连 GitHub API；更新源仍显示 GitHub Releases。
+- 新增 `TestLatestReleaseProxiesGitHubAPI`、`TestLatestReleaseFallsBackWhenAPIRateLimited`、`TestLatestReleaseReportsMissingRelease`。
+- VPS 已部署：`/api/latest-release` 当前返回 404 `no GitHub Release has been published yet`，客户端显示“尚无 GitHub Release…”而非 403。
+- 要真正出现新版本，仓库仍需按 tag v* 发布 Release（当前 GitHub 仓库没有任何已发布 Release）。
 
 ### 2026-12-21 18:55 本地客户端新增「本机」节点注册与管理
 

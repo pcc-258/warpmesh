@@ -2,18 +2,21 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/app_controller.dart';
 import '../core/update_service.dart';
 import 'ui.dart';
 
 class UpdateCard extends StatefulWidget {
-  const UpdateCard({super.key});
+  const UpdateCard({super.key, required this.controller});
+
+  final AppController controller;
 
   @override
   State<UpdateCard> createState() => _UpdateCardState();
 }
 
 class _UpdateCardState extends State<UpdateCard> {
-  final _service = UpdateService();
+  late final UpdateService _service;
   String _currentVersion = '';
   bool _checking = false;
   bool _downloading = false;
@@ -24,6 +27,7 @@ class _UpdateCardState extends State<UpdateCard> {
   @override
   void initState() {
     super.initState();
+    _service = UpdateService(baseUrl: widget.controller.serverUrl);
     _service.currentVersion().then((value) {
       if (mounted) setState(() => _currentVersion = value);
     });

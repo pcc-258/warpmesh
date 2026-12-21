@@ -115,15 +115,24 @@ class UpdateCheckResult {
 }
 
 class UpdateService {
-  UpdateService({http.Client? client}) : _client = client ?? http.Client();
+  UpdateService({required this.baseUrl, http.Client? client})
+    : _client = client ?? http.Client();
 
-  static const releaseApiUrl =
-      'https://api.github.com/repos/pcc-258/warpmesh/releases/latest';
   static const releasesPageUrl =
       'https://github.com/pcc-258/warpmesh/releases/latest';
   static const repository = 'pcc-258/warpmesh';
 
+  final String baseUrl;
   final http.Client _client;
+
+  Uri get _releaseEndpoint {
+    final base = baseUrl.trim().isEmpty
+        ? 'https://warpmesh.duckdns.org'
+        : baseUrl.trim();
+    return Uri.parse(
+      '${base.replaceAll(RegExp(r'/+$'), '')}/api/latest-release',
+    );
+  }
 
   Future<String> currentVersion() async {
     final info = await PackageInfo.fromPlatform();
@@ -133,9 +142,9 @@ class UpdateService {
   Future<LatestRelease> fetchLatestRelease() async {
     final response = await _client
         .get(
-          Uri.parse(releaseApiUrl),
+          _releaseEndpoint,
           headers: {
-            'Accept': 'application/vnd.github+json',
+            'Accept': 'application/json',
             'User-Agent': 'warpmesh-workbench',
           },
         )
@@ -145,7 +154,7 @@ class UpdateService {
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 403) {
-        throw const UpdateException('GitHub API 请求受限，请稍后重试');
+        throw const UpdateException('更新服务暂时不可用，请稍后重试');
       }
       throw UpdateException('检查更新失败（${response.statusCode}）');
     }
