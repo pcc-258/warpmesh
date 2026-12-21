@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:44 CST
+> **最后更新：** 2026-12-21 18:49 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `4becde0`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `de7ec6a`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:48 DSH CLI 注册 + macOS 壳清 Service Worker 缓存
+
+- DSH 已安装的桌面应用内置 CLI：`/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`（`--version` 返回 `0.3.0-rc.4`）；之前 Agent 配置写的是 `dsh`，PATH 无该命令所以探测失败。
+- 已建立 `~/.local/bin/dsh` 符号链接，并把 Mac 节点 `-agents` 中 DSH 的 command 改成上述绝对路径。
+- Mac Agent list 现在返回 `codex: available` 与 `dsh: available`；DSH 会话启动冒烟测试通过（收到 `agent:started` 与首段输出，Electron 环境限制警告后正常进入 CLI）。
+- macOS 壳应用在启动前原生清理 `WKWebsiteDataTypeServiceWorkerRegistrations` / `DiskCache` / `MemoryCache` / `FetchCache`，保留 localStorage/cookie（登录态保留），再以绕过缓存策略加载；避免旧 SW 继续呈现旧 Agent 页面。
+- 壳源码已加入 `client/macos/web-wrapper/main.swift`；应用已重新安装并启动（PID 82889）。
+- VPS Linux 未安装 Codex/DSH，Agent 页只显示不可用适配器；这是节点环境差异。
 
 ### 2026-12-21 18:43 Agent 工作台改造成 xterm + 移除 Shell 适配器
 
