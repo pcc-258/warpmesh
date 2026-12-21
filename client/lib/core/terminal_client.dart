@@ -10,15 +10,25 @@ class TerminalClient {
     required this.api,
     required this.deviceId,
     required this.onChanged,
-  });
+    this.onOutput,
+  }) {
+    _rawBytes = StreamController<List<int>>();
+    _decoded = const Utf8Decoder(allowMalformed: true)
+        .bind(_rawBytes.stream)
+        .listen((text) {
+          if (!_disposed) onOutput?.call(text);
+        });
+  }
 
   final ApiClient api;
   final String deviceId;
   final void Function() onChanged;
+  final void Function(String text)? onOutput;
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
-  final StringBuffer _output = StringBuffer();
+  late final StreamController<List<int>> _rawBytes;
+  late final StreamSubscription<String> _decoded;
 
   bool connected = false;
   bool connecting = false;
@@ -27,8 +37,6 @@ class TerminalClient {
   int cols = 120;
   int rows = 36;
   bool _disposed = false;
-
-  String get output => _output.toString();
 
   Future<void> connect() async {
     if (_disposed || connecting || connected) return;
@@ -78,15 +86,15 @@ class TerminalClient {
         case 'terminal:output':
           final data = decoded['data'] as String?;
           if (data != null && data.isNotEmpty) {
-            _output.write(
-              utf8.decode(base64Decode(data), allowMalformed: true),
-            );
+            _rawBytes.add(base64Decode(data));
           }
         case 'terminal:exit':
           exited = true;
           connected = false;
           final code = decoded['code'];
-          _output.write('\n[终端已退出${code == null ? '' : '，code=$code'}]\n');
+          _rawBytes.add(
+            utf8.encode('\r\n[终端已退出${code == null ? '' : '，code=$code'}]\r\n'),
+          );
         case 'terminal:error':
           error = (decoded['error'] as String?) ?? '终端错误';
       }
@@ -136,11 +144,6 @@ class TerminalClient {
     );
   }
 
-  void clearOutput() {
-    _output.clear();
-    onChanged();
-  }
-
   Future<void> dispose() async {
     _disposed = true;
     if (connected) {
@@ -157,5 +160,7 @@ class TerminalClient {
         await channel.sink.close();
       } catch (_) {}
     }
+    await _rawBytes.close();
+    await _decoded.cancel();
   }
 }

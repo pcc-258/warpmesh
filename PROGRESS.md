@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:22 CST
+> **最后更新：** 2026-12-21 18:28 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `7840c56`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `00780a1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:27 终端升级为 xterm 仿真器
+
+- 移除旧的 `SelectableText` 原始输出和底部“输入一行命令”文本框，改为嵌入 `xterm` 4.0.0 的 `TerminalView`。
+- `TerminalClient` 改为增量 UTF-8 字节流，直接喂给 xterm `Terminal.write`；ANSI 颜色、光标移动、清屏、vim/top 等全屏程序可正常解析，不再出现 `[01;34m` 之类转义字符乱码。
+- 键盘输入改为终端原生 key/paste 事件：点击终端直接输入，软键盘 Enter/Backspace/方向键生效；`TerminalView` 自动 resize 并发送 `terminal:resize`。
+- 工具栏新增：键盘、复制、粘贴、Ctrl+C、Esc、Tab、↑/↓/←/→；默认快捷键 Cmd/Ctrl+C、Cmd/Ctrl+V、Cmd/Ctrl+A 由 xterm 处理。
+- Flutter Web 已重新构建并部署到 VPS；备份路径 `/opt/warpmesh/backups/deploy-xterm-20261221-182759`。
 
 ### 2026-12-21 18:21 远程桌面原型（macOS 屏幕帧 + 输入 helper）
 
