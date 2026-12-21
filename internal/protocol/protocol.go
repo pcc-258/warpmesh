@@ -95,6 +95,32 @@ type Message struct {
 
 	// RTC configuration pushed by the server.
 	RTCConfig *RTCConfig `json:"rtcConfig,omitempty"`
+
+	// Screen media and remote input.
+	DisplayID  string        `json:"displayId,omitempty"`
+	Displays   []DisplayInfo `json:"displays,omitempty"`
+	X          float64       `json:"x,omitempty"`
+	Y          float64       `json:"y,omitempty"`
+	Width      int           `json:"width,omitempty"`
+	Height     int           `json:"height,omitempty"`
+	Button     int           `json:"button,omitempty"`
+	Buttons    int           `json:"buttons,omitempty"`
+	DeltaX     float64       `json:"deltaX,omitempty"`
+	DeltaY     float64       `json:"deltaY,omitempty"`
+	Modifiers  []string      `json:"modifiers,omitempty"`
+	MaxFPS     int           `json:"maxFps,omitempty"`
+	MaxBitrate int           `json:"maxBitrate,omitempty"`
+	Codec      string        `json:"codec,omitempty"`
+}
+
+// DisplayInfo describes one capturable display on a managed device.
+type DisplayInfo struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name,omitempty"`
+	Width   int     `json:"width"`
+	Height  int     `json:"height"`
+	Primary bool    `json:"primary,omitempty"`
+	Scale   float64 `json:"scale,omitempty"`
 }
 
 // FileEntry describes one file system object on a managed device.
@@ -172,6 +198,22 @@ const (
 	TypeBrowserOpen = "browser:open"
 	TypeMediaPlay   = "media:play"
 	TypeRPCResult   = "rpc:result"
+
+	// Native screen media (WebRTC video + input data channel).
+	TypeScreenMediaStart          = "screen-media:start"
+	TypeScreenMediaStop           = "screen-media:stop"
+	TypeScreenMediaOffer          = "screen-media:offer"
+	TypeScreenMediaAnswer         = "screen-media:answer"
+	TypeScreenMediaICE            = "screen-media:ice"
+	TypeScreenMediaReady          = "screen-media:ready"
+	TypeScreenMediaError          = "screen-media:error"
+	TypeScreenMediaStats          = "screen-media:stats"
+	TypeScreenMediaDisplays       = "screen-media:displays"
+	TypeScreenMediaDisplaysResult = "screen-media:displays:result"
+	TypeInputPointer              = "input:pointer"
+	TypeInputKey                  = "input:key"
+	TypeInputText                 = "input:text"
+	TypeInputScroll               = "input:scroll"
 )
 
 // EncodeData base64-encodes raw bytes for JSON transport.

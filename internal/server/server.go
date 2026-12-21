@@ -165,6 +165,7 @@ type Server struct {
 	sessionsMu    sync.RWMutex
 	terms         map[string]*termSession
 	agents        map[string]*termSession
+	media         map[string]*mediaSession
 	files         map[string]*fileSession
 	managers      map[string]*managerSession
 	forwards      map[string]*forwardSession
@@ -207,6 +208,7 @@ func NewServer(cfg Config) (*Server, error) {
 		nodes:         make(map[string]*nodeConn),
 		terms:         make(map[string]*termSession),
 		agents:        make(map[string]*termSession),
+		media:         make(map[string]*mediaSession),
 		files:         make(map[string]*fileSession),
 		managers:      make(map[string]*managerSession),
 		forwards:      make(map[string]*forwardSession),
@@ -316,6 +318,7 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	}
 	mux.HandleFunc("/ws/terminal", s.handleTerminalWS)
 	mux.HandleFunc("/ws/agent", s.handleAgentWS)
+	mux.HandleFunc("/ws/screen-media", s.handleScreenMediaWS)
 	mux.HandleFunc("/ws/file", s.handleFileWS)
 	mux.HandleFunc("/ws/files", s.handleFilesWS)
 	mux.HandleFunc("/ws/screen", s.handleScreenWS)
@@ -364,6 +367,9 @@ func (s *Server) closeWebSockets() {
 		conns = append(conns, sess.browser)
 	}
 	for _, sess := range s.agents {
+		conns = append(conns, sess.browser)
+	}
+	for _, sess := range s.media {
 		conns = append(conns, sess.browser)
 	}
 	for _, sess := range s.screens {
@@ -679,7 +685,7 @@ func kindCapability(kind string) string {
 		return CapTerminal
 	case "agent":
 		return CapAgent
-	case "desktop":
+	case "desktop", "screen-media":
 		return CapDesktop
 	case "files":
 		return CapFiles

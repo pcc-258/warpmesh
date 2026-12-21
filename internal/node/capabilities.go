@@ -16,8 +16,8 @@ func (a *Node) capabilities() *protocol.DeviceCapabilities {
 		Agents:          len(a.cfg.Agents) > 0,
 		Browser:         true,
 		Media:           true,
-		ScreenMedia:     false,
-		ScreenMediaHint: "Native screen media is not enabled in this node build yet; VNC fallback remains available.",
+		ScreenMedia:     a.cfg.ScreenMedia && a.cfg.CaptureHelper != "",
+		ScreenMediaHint: screenMediaHint(a.cfg.ScreenMedia, a.cfg.CaptureHelper),
 	}
 	if len(a.cfg.Agents) > 0 {
 		c.AgentsHint = fmt.Sprintf("%d agent adapters configured", len(a.cfg.Agents))
@@ -38,4 +38,11 @@ func (a *Node) capabilities() *protocol.DeviceCapabilities {
 		c.DesktopHint = "Start x11vnc in your X11 session, or use the WarpMesh desktop container for a virtual desktop. Wayland may need an X11 session."
 	}
 	return c
+}
+
+func screenMediaHint(enabled bool, helper string) string {
+	if !enabled || helper == "" {
+		return "Native screen media is disabled; enable -screen-media and configure -capture-helper."
+	}
+	return "Native WebRTC screen media signalling is ready; capture helper frames are attached by the media pipeline."
 }

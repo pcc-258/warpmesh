@@ -164,9 +164,9 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := r.URL.Query().Get("kind")
 	switch kind {
-	case "terminal", "desktop", "files", "agent":
+	case "terminal", "desktop", "files", "agent", "screen-media":
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "kind must be terminal, desktop, files or agent"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "kind must be terminal, desktop, files, agent or screen-media"})
 		return
 	}
 	if !s.canAccessKind(actor, deviceID, kind) {

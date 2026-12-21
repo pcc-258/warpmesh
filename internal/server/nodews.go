@@ -171,6 +171,7 @@ func (s *Server) handleNodeWS(w http.ResponseWriter, r *http.Request) {
 		s.closeNodeForwards(hello.DeviceID)
 		s.closeNodeScreens(hello.DeviceID)
 		s.closeNodeAgents(hello.DeviceID)
+		s.closeNodeMedia(hello.DeviceID)
 		_ = s.reg.RecordAudit(hello.DeviceID, "node.offline", hello.DeviceID, "")
 		s.logf("node offline: %s", hello.DeviceID)
 		return
@@ -197,6 +198,17 @@ func (s *Server) routeNodeMessage(deviceID string, msg protocol.Message) {
 	case protocol.TypeNodeUpdateState:
 		_ = s.reg.SetUpdateState(deviceID, msg.UpdateState, msg.UpdateVersion, msg.UpdateError, msg.UpdateService)
 		return
+	case protocol.TypeScreenMediaAnswer, protocol.TypeScreenMediaICE, protocol.TypeScreenMediaReady,
+		protocol.TypeScreenMediaError, protocol.TypeScreenMediaStats, protocol.TypeScreenMediaDisplaysResult:
+		s.sessionsMu.RLock()
+		sess := s.media[msg.SessionID]
+		s.sessionsMu.RUnlock()
+		if sess == nil || sess.deviceID != deviceID {
+			return
+		}
+		if err := sess.write(msg); err != nil {
+			_ = sess.browser.Close()
+		}
 	case protocol.TypeAgentListResult, protocol.TypeAgentStarted, protocol.TypeAgentOutput,
 		protocol.TypeAgentExit, protocol.TypeAgentError, protocol.TypeRPCResult:
 		s.sessionsMu.RLock()

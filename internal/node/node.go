@@ -44,6 +44,8 @@ type Config struct {
 	STUNServers   []string
 	ICEServers    []webrtc.ICEServer
 	Agents        []AgentSpec
+	ScreenMedia   bool
+	CaptureHelper string
 	VNCPort       int
 	UIPort        int
 	UIToken       string
@@ -223,6 +225,9 @@ type Node struct {
 	startedAt         time.Time
 	sessions          map[string]*TermSession
 	agentSessions     map[string]*TermSession
+	mediaPeerConns    map[string]*webrtc.PeerConnection
+	mediaChannels     map[string]*webrtc.DataChannel
+	mediaPendingICE   map[string][]webrtc.ICECandidateInit
 	uploads           map[string]*os.File
 	forwards          map[string]*forwardConn
 	forwardPending    map[string]chan protocol.Message
@@ -302,6 +307,9 @@ func New(cfg Config) (*Node, error) {
 		startedAt:         time.Now(),
 		sessions:          make(map[string]*TermSession),
 		agentSessions:     make(map[string]*TermSession),
+		mediaPeerConns:    make(map[string]*webrtc.PeerConnection),
+		mediaChannels:     make(map[string]*webrtc.DataChannel),
+		mediaPendingICE:   make(map[string][]webrtc.ICECandidateInit),
 		rtcConfig:         append([]webrtc.ICEServer(nil), cfg.ICEServers...),
 		uploads:           make(map[string]*os.File),
 		forwards:          make(map[string]*forwardConn),
@@ -527,6 +535,21 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		return a.handleBrowserOpen(msg)
 	case protocol.TypeMediaPlay:
 		return a.handleMediaPlay(msg)
+	case protocol.TypeScreenMediaStart:
+		return a.handleScreenMediaStart(msg)
+	case protocol.TypeScreenMediaDisplays:
+		return a.handleScreenMediaDisplays(msg)
+	case protocol.TypeScreenMediaOffer:
+		safeGo("screen media offer", func() { a.handleScreenMediaOffer(msg) })
+		return nil
+	case protocol.TypeScreenMediaICE:
+		a.handleScreenMediaICE(msg)
+		return nil
+	case protocol.TypeScreenMediaStop:
+		a.closeScreenMedia(msg.SessionID)
+		return nil
+	case protocol.TypeInputPointer, protocol.TypeInputKey, protocol.TypeInputText, protocol.TypeInputScroll:
+		return a.handleScreenMediaInput(msg)
 	case protocol.TypeFileUpload:
 		name := filepath.Base(msg.Name)
 		dir := filepath.Join(a.cfg.DataDir, "uploads")
@@ -1198,6 +1221,8 @@ func (a *Node) cleanupSessions() {
 	a.mu.Lock()
 	sessions := a.sessions
 	agentSessions := a.agentSessions
+	mediaPeerConns := a.mediaPeerConns
+	mediaChannels := a.mediaChannels
 	uploads := a.uploads
 	forwards := a.forwards
 	peerConns := a.peerConns
@@ -1206,6 +1231,9 @@ func (a *Node) cleanupSessions() {
 	localConns := a.localConns
 	a.sessions = make(map[string]*TermSession)
 	a.agentSessions = make(map[string]*TermSession)
+	a.mediaPeerConns = make(map[string]*webrtc.PeerConnection)
+	a.mediaChannels = make(map[string]*webrtc.DataChannel)
+	a.mediaPendingICE = make(map[string][]webrtc.ICECandidateInit)
 	a.uploads = make(map[string]*os.File)
 	a.forwards = make(map[string]*forwardConn)
 	a.peerConns = make(map[string]*webrtc.PeerConnection)
@@ -1223,6 +1251,12 @@ func (a *Node) cleanupSessions() {
 	}
 	for _, session := range agentSessions {
 		_ = session.Close()
+	}
+	for _, pc := range mediaPeerConns {
+		_ = pc.Close()
+	}
+	for _, dc := range mediaChannels {
+		_ = dc.Close()
 	}
 	for _, f := range uploads {
 		_ = f.Close()

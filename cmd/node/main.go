@@ -65,6 +65,8 @@ func main() {
 	autoVNC := flag.Bool("auto-vnc", envOr("WARPMESH_NODE_AUTO_VNC", "1") != "0", "auto start a local VNC server for remote desktop")
 	updateService := flag.String("update-service", envOr("WARPMESH_NODE_UPDATE_SERVICE", ""), "systemd service to restart after a staged update")
 	agentsJSON := flag.String("agents", envOr("WARPMESH_NODE_AGENTS", ""), "JSON array of agent specs: [{id,name,kind,command,cwd}]")
+	screenMedia := flag.Bool("screen-media", envOr("WARPMESH_NODE_SCREEN_MEDIA", "0") == "1", "enable native WebRTC screen media signalling")
+	captureHelper := flag.String("capture-helper", envOr("WARPMESH_NODE_CAPTURE_HELPER", ""), "path to the platform screen capture/encode helper")
 	flag.Parse()
 
 	serverEndpoint := *serverURL
@@ -113,6 +115,8 @@ func main() {
 		Forwards:      forwards,
 		STUNServers:   stunServers,
 		Agents:        agents,
+		ScreenMedia:   *screenMedia,
+		CaptureHelper: *captureHelper,
 		VNCPort:       *vncPort,
 		UIPort:        *uiPort,
 		UpdateService: *updateService,

@@ -184,6 +184,9 @@ func TestUserDeviceAndCapabilityEndpoints(t *testing.T) {
 	if code := ticket("desktop", aliceToken); code != http.StatusForbidden {
 		t.Fatalf("desktop ticket status = %d, want 403", code)
 	}
+	if code := ticket("screen-media", aliceToken); code != http.StatusForbidden {
+		t.Fatalf("screen-media ticket status = %d, want 403", code)
+	}
 	if code := srv.canAccessWS("alice", "dev-a", "files", "upload"); !code {
 		t.Fatal("files grant should allow file operations")
 	}

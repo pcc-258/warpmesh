@@ -81,7 +81,7 @@
 | `agent:interrupt` | 客户端 → Node | 中断当前任务 |
 | `agent:close` / `agent:exit` / `agent:error` | 双向 | 会话生命周期 |
 | `browser:open` / `media:play` / `rpc:result` | 客户端 → Node | 打开 URL / 播放媒体 |
-| `screen-media:offer` / `answer` / `ice` | 双向 | 原生屏幕 WebRTC 信令 |
+| `screen-media:offer` / `answer` / `ice` | 双向 | 原生屏幕 WebRTC 信令（`/ws/screen-media`） |
 | `screen-media:start` / `stop` / `error` | 双向 | 媒体桌面会话控制 |
 | `input:pointer` / `input:key` / `input:text` / `input:scroll` | 客户端 → Node | 远程输入 |
 

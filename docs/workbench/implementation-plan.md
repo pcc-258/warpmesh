@@ -46,9 +46,9 @@
 
 ### W4 远程桌面媒体
 
-- [ ] `screen-media` 协议与 capability。
-- [ ] Go Node 接入平台采集 helper 与 Pion 视频轨。
-- [ ] 输入通道与坐标映射。
+- [x] `screen-media` 协议与 capability 配置（`-screen-media`、`-capture-helper`）。
+- [ ] Go Node 接入平台采集 helper 与 Pion 视频轨（Pion 信令与 DataChannel 骨架已完成）。
+- [ ] 输入通道与坐标映射（输入协议与 DataChannel 骨架已完成，平台注入器待接入）。
 - [ ] Flutter 客户端 `RTCVideoRenderer` 渲染与触摸/键鼠控制。
 - [ ] VNC/noVNC 回退保留。
 - 验收：macOS 与 Windows 720p15 可用；中继模式码率受限；输入可用；VNC 仍可手动切换。
@@ -88,4 +88,4 @@
 - Go 侧新增 `/ws/agent` 路由测试、Node 进程会话测试、`/workbench/` 静态托管测试与 TURN 凭据测试；Go 测试保持通过。
 - W3 已完成：唯一 Owner（`admin`）、`grants` 细粒度授权（`device.view/terminal/agent/desktop/files/browser/media`）、`/api/user-capabilities`、`POST /api/users/{username}/transfer-owner`、Flutter「账户」页与测试。
 - 用户已确认：权限不拆 view/input；不保留旧 `deviceIds` 兼容；先用第一版原型跑起来。
-- 下一步：W4 `screen-media` 远程桌面 WebRTC，以及继续 W5 文件页/VPS 部署。
+- 下一步：W4 `screen-media` 采集 helper 与 Pion 视频轨、Flutter 媒体桌面视图；继续 W5 文件页/VPS 部署。

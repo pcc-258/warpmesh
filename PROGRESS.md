@@ -2,7 +2,7 @@
 
 > **最后更新：** 2026-12-21 16:03 CST  
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `dfdac33`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `f97a2ec`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -16,7 +16,7 @@
 | W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ 后端完成；服务器/Flutter Web 已部署，coturn 待做 |
 | W2 | Agent 网关、Flutter 登录/设备/Agent 页面 | ✅ 完成首版 |
 | W3 | 唯一 Owner、细粒度权限模型、用户管理 UI、越权测试 | ✅ 完成 |
-| W4 | `screen-media` 远程桌面 WebRTC | ☐ 下一步开始 |
+| W4 | `screen-media` 远程桌面 WebRTC | ⏳ 协议/信令/Node 骨架完成，采集与 Flutter 视图待做 |
 | W5 | 文件、浏览器/媒体、Flutter Web 部署、设置项 | ◐ 部分完成 |
 | W6 | 设备密钥/配对、E2EE、CLI token 安全 | ☐ 未开始 |
 
