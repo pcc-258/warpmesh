@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 16:36 CST
+> **最后更新：** 2026-12-21 16:50 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `7406366`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `b8612c9`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,16 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 16:50 WebSocket ticket 子协议修复 + 终端/文件页
+
+- 问题：浏览器端 WebSocket 使用 `warpmesh-ticket.<ticket>` 作为子协议，Gorilla 未在 101 响应中回显子协议，Chrome 接受升级后立即断开，表现为 Agent 会话“不可用”。
+- 修复：`upgradeBrowser` 按请求 ticket 设置 `Upgrader.Subprotocols`，新增测试 `TestBrowserWebSocketEchoesTicketSubprotocol`。
+- Flutter 新增原生「终端」页：PTY 输入输出、Ctrl+C、重连，直接使用 `/ws/terminal`。
+- Flutter 新增原生「文件」页：根目录切换、目录浏览、文件下载（原生保存到下载目录；Web 触发浏览器下载）。
+- 设备详情页的「终端」「文件」按钮改为打开 Flutter 页面，不再跳转旧 React 地址。
+- VPS 已重新部署服务器与 Flutter Web；VPS Linux 与 MacBook 节点自动重连，在线。
+- 端到端探针验证：Agent list 返回 Shell/Codex 可用、DSH 不可用；文件根目录与 `/Users/chencheng.peng` 列出 186 项；终端会话输出正常。
 
 ### 2026-12-21 16:01 原型部署到 VPS
 

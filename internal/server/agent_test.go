@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -90,5 +92,50 @@ func TestAgentWebSocketRelay(t *testing.T) {
 	input := readNodeMessage(t, nodeWS)
 	if input.Type != protocol.TypeAgentInput || input.SessionID != start.SessionID || input.Data != "ls\n" {
 		t.Fatalf("unexpected agent input: %+v", input)
+	}
+}
+
+func TestBrowserWebSocketEchoesTicketSubprotocol(t *testing.T) {
+	srv, err := NewServer(Config{AdminToken: "admin-token", DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = srv.Close() }()
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	baseWS := "ws" + strings.TrimPrefix(ts.URL, "http")
+
+	key := newTestKey(t, srv)
+	nodeWS, _, err := websocket.DefaultDialer.Dial(baseWS+"/ws/node?token="+key.Token, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = nodeWS.Close() }()
+	if err := nodeWS.WriteJSON(protocol.Message{Type: protocol.TypeHello, DeviceID: key.DeviceID, Name: "subprotocol box", OS: "linux", Arch: "amd64"}); err != nil {
+		t.Fatal(err)
+	}
+	waitForNode(t, srv, key.DeviceID)
+
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/ws-ticket?device="+key.DeviceID+"&kind=agent", nil)
+	req.Header.Set("Authorization", "Bearer admin-token")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var issued struct {
+		Ticket   string `json:"ticket"`
+		Protocol string `json:"protocol"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&issued); err != nil {
+		t.Fatal(err)
+	}
+	ws, _, err := websocket.DefaultDialer.Dial(baseWS+"/ws/agent?device="+key.DeviceID, http.Header{"Sec-WebSocket-Protocol": []string{issued.Protocol}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ws.Close() }()
+	if got := ws.Subprotocol(); got != issued.Protocol {
+		t.Fatalf("selected subprotocol = %q, want %q", got, issued.Protocol)
 	}
 }

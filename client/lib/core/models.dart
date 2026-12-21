@@ -307,3 +307,33 @@ class UserDraft {
   final String role;
   final List<DeviceGrant> grants;
 }
+
+class RemoteFileEntry {
+  const RemoteFileEntry({
+    required this.name,
+    required this.path,
+    required this.isDir,
+    required this.size,
+    this.modTime,
+  });
+
+  final String name;
+  final String path;
+  final bool isDir;
+  final int size;
+  final DateTime? modTime;
+
+  factory RemoteFileEntry.fromJson(Map<String, dynamic> json) {
+    final rawSize = json['size'];
+    final rawMod = json['modTime'] as String?;
+    return RemoteFileEntry(
+      name: (json['name'] as String?) ?? '',
+      path: (json['path'] as String?) ?? '',
+      isDir: json['isDir'] == true,
+      size: rawSize is num ? rawSize.toInt() : 0,
+      modTime: rawMod == null || rawMod.isEmpty
+          ? null
+          : DateTime.tryParse(rawMod)?.toLocal(),
+    );
+  }
+}

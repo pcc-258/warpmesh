@@ -1,0 +1,161 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import 'api_client.dart';
+
+class TerminalClient {
+  TerminalClient({
+    required this.api,
+    required this.deviceId,
+    required this.onChanged,
+  });
+
+  final ApiClient api;
+  final String deviceId;
+  final void Function() onChanged;
+
+  WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _subscription;
+  final StringBuffer _output = StringBuffer();
+
+  bool connected = false;
+  bool connecting = false;
+  bool exited = false;
+  String? error;
+  int cols = 120;
+  int rows = 36;
+  bool _disposed = false;
+
+  String get output => _output.toString();
+
+  Future<void> connect() async {
+    if (_disposed || connecting || connected) return;
+    connecting = true;
+    error = null;
+    exited = false;
+    onChanged();
+    try {
+      final ticket = await api.wsTicket(deviceId, 'terminal');
+      final channel = WebSocketChannel.connect(
+        api.wsUri('/ws/terminal', {
+          'device': deviceId,
+          'cols': '$cols',
+          'rows': '$rows',
+        }),
+        protocols: [ticket.protocol],
+      );
+      await channel.ready.timeout(const Duration(seconds: 12));
+      if (_disposed) {
+        await channel.sink.close();
+        return;
+      }
+      _channel = channel;
+      _subscription = channel.stream.listen(
+        _handleMessage,
+        onDone: _handleDone,
+        onError: _handleError,
+      );
+      connected = true;
+    } catch (e) {
+      error = e is ApiException ? e.message : '终端连接失败，请检查设备是否在线';
+    } finally {
+      connecting = false;
+      if (!_disposed) onChanged();
+    }
+  }
+
+  void _handleMessage(dynamic raw) {
+    if (_disposed) return;
+    try {
+      final decoded = jsonDecode(
+        raw is String ? raw : utf8.decode(raw as List<int>),
+      );
+      if (decoded is! Map<String, dynamic>) return;
+      final type = decoded['type'] as String? ?? '';
+      switch (type) {
+        case 'terminal:output':
+          final data = decoded['data'] as String?;
+          if (data != null && data.isNotEmpty) {
+            _output.write(
+              utf8.decode(base64Decode(data), allowMalformed: true),
+            );
+          }
+        case 'terminal:exit':
+          exited = true;
+          connected = false;
+          final code = decoded['code'];
+          _output.write('\n[终端已退出${code == null ? '' : '，code=$code'}]\n');
+        case 'terminal:error':
+          error = (decoded['error'] as String?) ?? '终端错误';
+      }
+    } catch (_) {
+      error = '收到格式异常的终端消息';
+    }
+    onChanged();
+  }
+
+  void _handleDone() {
+    if (_disposed) return;
+    connected = false;
+    _channel = null;
+    _subscription = null;
+    if (error == null && !exited) error = '终端连接已断开';
+    onChanged();
+  }
+
+  void _handleError(Object error, StackTrace stackTrace) {
+    if (_disposed) return;
+    connected = false;
+    this.error = '终端连接异常';
+    onChanged();
+  }
+
+  void sendRaw(String data) {
+    final channel = _channel;
+    if (channel == null || !connected || data.isEmpty) return;
+    channel.sink.add(jsonEncode({'type': 'terminal:input', 'data': data}));
+  }
+
+  void sendLine(String text) {
+    sendRaw('$text\n');
+  }
+
+  void interrupt() {
+    sendRaw('\u0003');
+  }
+
+  void resize(int newCols, int newRows) {
+    cols = newCols;
+    rows = newRows;
+    final channel = _channel;
+    if (channel == null || !connected) return;
+    channel.sink.add(
+      jsonEncode({'type': 'terminal:resize', 'cols': cols, 'rows': rows}),
+    );
+  }
+
+  void clearOutput() {
+    _output.clear();
+    onChanged();
+  }
+
+  Future<void> dispose() async {
+    _disposed = true;
+    if (connected) {
+      try {
+        _channel?.sink.add(jsonEncode({'type': 'terminal:stop'}));
+      } catch (_) {}
+    }
+    await _subscription?.cancel();
+    _subscription = null;
+    final channel = _channel;
+    _channel = null;
+    if (channel != null) {
+      try {
+        await channel.sink.close();
+      } catch (_) {}
+    }
+  }
+}

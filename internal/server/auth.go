@@ -3,6 +3,8 @@ package server
 import (
 	"net/http"
 	"strings"
+
+	"github.com/gorilla/websocket"
 )
 
 // wsProtocolPrefix carries a WebSocket ticket in the subprotocol header.
@@ -123,9 +125,6 @@ func (s *Server) authorizeWS(w http.ResponseWriter, r *http.Request, kind string
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "device capability not granted"})
 			return "", false
 		}
-		// RFC 6455: if the client offered a subprotocol the server must select
-		// one from that list, otherwise the browser fails the connection.
-		w.Header().Set("Sec-WebSocket-Protocol", wsProtocolPrefix+ticket)
 		return entry.actor, true
 	}
 
@@ -184,4 +183,16 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 		"protocol":  wsProtocolPrefix + ticket,
 		"expiresIn": int(webSocketTicketTTL.Seconds()),
 	})
+}
+
+// upgradeBrowser performs the WebSocket upgrade and echoes the ticket
+// subprotocol when the client presented one. Gorilla ignores a manually set
+// Sec-WebSocket-Protocol response header, so the ticket must be supplied via
+// Upgrader.Subprotocols; otherwise Chrome closes the freshly opened socket.
+func (s *Server) upgradeBrowser(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
+	u := s.upgrader
+	if ticket := wsTicketFromRequest(r); ticket != "" {
+		u.Subprotocols = []string{wsProtocolPrefix + ticket}
+	}
+	return u.Upgrade(w, r, nil)
 }

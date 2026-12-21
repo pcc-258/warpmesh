@@ -6,6 +6,8 @@ import '../core/models.dart';
 import '../widgets/device_glyph.dart';
 import '../widgets/ui.dart';
 import 'agent_screen.dart';
+import 'files_screen.dart';
+import 'terminal_screen.dart';
 
 class DeviceDetailScreen extends StatelessWidget {
   const DeviceDetailScreen({
@@ -193,7 +195,14 @@ class DeviceDetailScreen extends StatelessWidget {
                             subtitle: caps.files ? '浏览、上传与下载' : '节点未上报文件能力',
                             color: const Color(0xFFF59E0B),
                             enabled: device.online && caps.files,
-                            onTap: () => _openWeb(context, 'files'),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => FilesScreen(
+                                  controller: controller,
+                                  device: device,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -206,7 +215,14 @@ class DeviceDetailScreen extends StatelessWidget {
                                 : '节点未上报终端能力',
                             color: const Color(0xFF8B5CF6),
                             enabled: device.online && caps.terminal,
-                            onTap: () => _openWeb(context, 'terminal'),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => TerminalScreen(
+                                  controller: controller,
+                                  device: device,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ],

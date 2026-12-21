@@ -21,7 +21,7 @@ func (s *Server) handleScreenWS(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": "device offline"})
 		return
 	}
-	ws, err := s.upgrader.Upgrade(w, r, nil)
+	ws, err := s.upgradeBrowser(w, r)
 	if err != nil {
 		return
 	}
