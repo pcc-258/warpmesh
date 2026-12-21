@@ -19,7 +19,6 @@ import (
 
 	"github.com/caddyserver/certmagic"
 
-	relay "github.com/pcc-258/warpmesh"
 	"github.com/pcc-258/warpmesh/internal/server"
 )
 
@@ -103,10 +102,6 @@ func run() error {
 		nodeListen = *altHTTPSListen
 	}
 
-	web, err := fs.Sub(relay.WebFS, "web/dist")
-	if err != nil {
-		return fmt.Errorf("embedded web ui unavailable: %w", err)
-	}
 	var workbenchFS fs.FS
 	if strings.TrimSpace(*workbenchDir) != "" {
 		info, statErr := os.Stat(*workbenchDir)
@@ -118,7 +113,6 @@ func run() error {
 	srv, err := server.NewServer(server.Config{
 		AdminToken:    *adminToken,
 		DataDir:       *dataDir,
-		WebFS:         web,
 		WorkbenchFS:   workbenchFS,
 		AdminUser:     *adminUser,
 		AdminPassword: *adminPassword,

@@ -9,12 +9,14 @@ import (
 	"strings"
 )
 
-func (s *Server) handleWorkbenchRedirect(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/workbench/", http.StatusMovedPermanently)
+// handleLegacyWorkbenchRedirect keeps old /workbench bookmarks working while
+// the Flutter client is served from the site root.
+func (s *Server) handleLegacyWorkbenchRedirect(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/", http.StatusMovedPermanently)
 }
 
-// handleWorkbench serves the optional Flutter Web build. Unknown paths fall
-// back to index.html so client-side routes survive a hard refresh.
+// handleWorkbench serves the built Flutter Web client. Unknown paths fall back
+// to index.html so client-side routes survive a hard refresh.
 func (s *Server) handleWorkbench(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.WorkbenchFS == nil {
 		http.Error(w, "workbench web ui not installed", http.StatusNotFound)
@@ -24,7 +26,7 @@ func (s *Server) handleWorkbench(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	rel := strings.TrimPrefix(r.URL.Path, "/workbench/")
+	rel := strings.TrimPrefix(r.URL.Path, "/")
 	if rel == "" {
 		rel = "index.html"
 	}

@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 16:03 CST  
+> **最后更新：** 2026-12-21 16:36 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `f97a2ec`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `7406366`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -66,7 +66,7 @@
   - `client/` Flutter 工程（Android / Windows / macOS / Linux / Web）。
   - 登录、设备列表、设备详情、Agent 会话、设置页。
   - Agent 页面接入 `/ws/agent` + WS ticket，流式输出。
-  - Go 服务端 `/workbench/` 静态托管（`-workbench-dir`）。
+  - Go 服务端 Flutter Web 静态托管（`-workbench-dir`，现根路径 `/`）。
   - 新增 Go 测试：Agent WebSocket 路由、Node 进程会话、TURN 凭据、Workbench 静态托管。
 - 验证结果：
   - `go build ./cmd/server ./cmd/node` 通过。
@@ -78,14 +78,24 @@
 
 ### 2026-12-21 16:01 原型部署到 VPS
 
-- 目标：`https://warpmesh.duckdns.org/workbench/`（Flutter Web 原型；旧 React 控制台仍在根路径 `/`）。
+- 目标：`https://warpmesh.duckdns.org/`（Flutter Web 原型；旧 React 控制台已彻底移除，`/workbench/` 301 重定向到 `/`）。
 - 服务端：`/opt/warpmesh/warpmesh-server`，systemd drop-in `20-workbench.conf` 增加 `-workbench-dir /opt/warpmesh/workbench`。
 - Node 下载目录 `/opt/warpmesh/nodes` 已更新，新增 `windows-arm64`。
-- 备份：`/opt/warpmesh/backups/deploy-workbench-20261221-160106`（旧二进制、unit、drop-in、nodes 目录）。
-- 验证（VPS 本机与 Host 头）：`/api/health` = `{"status":"ok"}`，`/workbench/` = 200，`main.dart.js` = 200，`/api/rtc-config` 未登录 = 401。
+- 备份：`/opt/warpmesh/backups/deploy-workbench-20261221-160106` 与 `deploy-root-ui-20261221-162849`。
+- 验证（VPS 本机与 Host 头）：`/api/health` = `{"status":"ok"}`，根路径 `/` = 200，`main.dart.js` = 200，`/workbench/` = 301 → `/`，`/api/rtc-config` 未登录 = 401。
 - 当前开发网络直连公网域名出现连接重置；VPS 本机经公网 IP / 域名访问成功，需在手机/个人网络侧再确认。
 
 ---
+
+## 已注册设备（2026-12-21）
+
+| 设备 | Device ID | 状态 | Agent | 说明 |
+|---|---|---|---|---|
+| VPS Linux | `dev-eb0a848920f540a0` | 在线 | Shell；DSH/Codex 未安装 | systemd 服务 `warpmesh-node.service` 当前运行，**未设置为开机启动** |
+| MacBook | `dev-0c4c44afdca7f257` | 在线 | Shell、Codex 可用；DSH 未安装 | 当前手动后台进程运行，**未配置 LaunchAgent 开机启动** |
+
+- Mac 上未找到 `dsh` 可执行文件（PATH 中只有 `codex`，位于 `/opt/homebrew/bin/codex`）；DSH 桌面应用不是 CLI。Agent 页面会显示 DSH 适配器但为不可用状态。要接入 DSH CLI，需要安装 CLI 或提供实际命令路径。
+- 手机控制 DSH/Codex 路径：登录 `https://warpmesh.duckdns.org/` → 设备 → 选择目标设备 → 「Agent 会话」→ 选择 DSH/Codex/Shell → 输入 prompt。当前没有独立的“手机控制 DSH”入口，Agent 会话页就是入口。
 
 ## 下一步（按顺序）
 

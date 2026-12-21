@@ -13,7 +13,7 @@ func TestWorkbenchServesFlutterBuildAndFallback(t *testing.T) {
 		"index.html":          &fstest.MapFile{Data: []byte("<html>workbench</html>")},
 		"assets/main.dart.js": &fstest.MapFile{Data: []byte("console.log('ok')")},
 	}}}
-	for _, target := range []string{"/workbench/", "/workbench/assets/main.dart.js", "/workbench/settings"} {
+	for _, target := range []string{"/", "/assets/main.dart.js", "/settings"} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		s.handleWorkbench(rec, req)
@@ -22,7 +22,7 @@ func TestWorkbenchServesFlutterBuildAndFallback(t *testing.T) {
 		}
 	}
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/workbench/settings", nil)
+	req := httptest.NewRequest(http.MethodGet, "/settings", nil)
 	s.handleWorkbench(rec, req)
 	if !strings.Contains(rec.Body.String(), "workbench") {
 		t.Fatalf("fallback body = %q", rec.Body.String())
@@ -35,7 +35,7 @@ func TestWorkbenchServesFlutterBuildAndFallback(t *testing.T) {
 func TestWorkbenchDisabledWithoutFS(t *testing.T) {
 	s := &Server{cfg: Config{}}
 	rec := httptest.NewRecorder()
-	s.handleWorkbench(rec, httptest.NewRequest(http.MethodGet, "/workbench/", nil))
+	s.handleWorkbench(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
@@ -44,7 +44,7 @@ func TestWorkbenchDisabledWithoutFS(t *testing.T) {
 func TestWorkbenchRejectsUnsupportedMethod(t *testing.T) {
 	s := &Server{cfg: Config{WorkbenchFS: fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("x")}}}}
 	rec := httptest.NewRecorder()
-	s.handleWorkbench(rec, httptest.NewRequest(http.MethodPost, "/workbench/", nil))
+	s.handleWorkbench(rec, httptest.NewRequest(http.MethodPost, "/", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want 405", rec.Code)
 	}

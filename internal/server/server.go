@@ -9,12 +9,10 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -29,7 +27,6 @@ import (
 type Config struct {
 	AdminToken    string
 	DataDir       string
-	WebFS         fs.FS
 	WorkbenchFS   fs.FS
 	AdminUser     string
 	AdminPassword string
@@ -322,12 +319,12 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/ws/file", s.handleFileWS)
 	mux.HandleFunc("/ws/files", s.handleFilesWS)
 	mux.HandleFunc("/ws/screen", s.handleScreenWS)
-	mux.HandleFunc("/workbench", s.handleWorkbenchRedirect)
-	mux.HandleFunc("/workbench/", s.handleWorkbench)
+	mux.HandleFunc("/workbench", s.handleLegacyWorkbenchRedirect)
+	mux.HandleFunc("/workbench/", s.handleLegacyWorkbenchRedirect)
 	if includeNode {
 		mux.HandleFunc("/ws/screen-link", s.handleScreenLinkWS)
 	}
-	mux.HandleFunc("/", s.handleStatic)
+	mux.HandleFunc("/", s.handleWorkbench)
 	return s.withRequestLog(mux)
 }
 
@@ -539,41 +536,6 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	clearSessionCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
-	var root fs.FS
-	if s.cfg.WebFS != nil {
-		root = s.cfg.WebFS
-	}
-	if root == nil {
-		http.Error(w, "web ui not available", http.StatusNotFound)
-		return
-	}
-	path := strings.TrimPrefix(r.URL.Path, "/")
-	if path == "" {
-		path = "index.html"
-	}
-	raw, err := fs.ReadFile(root, path)
-	if err != nil {
-		raw, err = fs.ReadFile(root, "index.html")
-		if err != nil {
-			http.Error(w, "not found", http.StatusNotFound)
-			return
-		}
-		path = "index.html"
-	}
-	if ctype := mime.TypeByExtension(filepath.Ext(path)); ctype != "" {
-		w.Header().Set("Content-Type", ctype)
-	}
-	// Hashed build assets are immutable; the HTML entry must revalidate so a
-	// new deploy is picked up without a manual cache clear.
-	if path == "index.html" {
-		w.Header().Set("Cache-Control", "no-cache")
-	} else {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	}
-	_, _ = w.Write(raw)
 }
 
 func (s *Server) validAdmin(token string) bool {

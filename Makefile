@@ -1,7 +1,4 @@
-.PHONY: web server node client-windows build test test-race test-web typecheck lint-go lint-web checksmell build-linux build-node-windows build-node-darwin cross verify
-
-web:
-	cd web && npm ci && npm run build
+.PHONY: server node client-windows build test test-race lint-go build-linux build-node-windows build-node-darwin cross verify
 
 server:
 	go build -ldflags="$(BUILD_INFO)" -o bin/warpmesh-server ./cmd/server
@@ -14,7 +11,7 @@ BUILD_INFO := $(shell bash .github/scripts/build-info.sh)
 client-windows:
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H windowsgui $(BUILD_INFO)" -o bin/warpmesh-client.exe ./cmd/windowsclient
 
-build: web server node
+build: server node
 
 test:
 	go test ./...
@@ -23,22 +20,11 @@ test:
 test-race:
 	go test -race ./...
 
-test-web:
-	cd web && npm test
-
-typecheck:
-	cd web && npx tsc --noEmit
-
 lint-go:
 	golangci-lint run ./...
 
-lint-web:
-	cd web && npx eslint .
-
-checksmell: lint-go lint-web
-
-# Full pre-PR gate required by the repository instructions.
-verify: test test-race test-web lint-go lint-web typecheck web
+# Full pre-PR gate for the Go control plane and nodes.
+verify: test test-race lint-go
 
 build-linux:
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="$(BUILD_INFO)" -o bin/warpmesh-server-linux-amd64 ./cmd/server

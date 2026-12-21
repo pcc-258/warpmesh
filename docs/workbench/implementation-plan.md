@@ -57,8 +57,8 @@
 
 - [ ] 文件下载/上传在 Flutter 客户端接入。
 - [ ] `browser.open` / `media.play`。
-- [x] Go 服务端支持 `-workbench-dir` 与 `/workbench/` 托管 Flutter Web（静态资源与 SPA 回退）。
-- [x] Flutter Web 实际构建并部署到 VPS（`https://warpmesh.duckdns.org/workbench/`）。
+- [x] Go 服务端支持 `-workbench-dir` 在根路径 `/` 托管 Flutter Web（静态资源与 SPA 回退；`/workbench/` 重定向到 `/`）。
+- [x] Flutter Web 实际构建并部署到 VPS（`https://warpmesh.duckdns.org/`）。
 - [ ] 设置页：常驻/开机启动、VNC 回退、中继偏好、剪贴板预留。
 - 验收：无桌面 VPS 通过浏览器使用 Agent、文件、终端；媒体可在目标机播放并远程查看。
 
@@ -85,7 +85,7 @@
 
 - W0 文档与 Flutter 客户端工程已完成。
 - W1 后端与 Web 动态 ICE 配置已完成；W2 的协议、Node/Server Agent 会话后端、Flutter 登录/设备/Agent UI 已完成。
-- Go 侧新增 `/ws/agent` 路由测试、Node 进程会话测试、`/workbench/` 静态托管测试与 TURN 凭据测试；Go 测试保持通过。
+- Go 侧新增 `/ws/agent` 路由测试、Node 进程会话测试、Flutter Web 静态托管测试与 TURN 凭据测试；Go 测试保持通过。
 - W3 已完成：唯一 Owner（`admin`）、`grants` 细粒度授权（`device.view/terminal/agent/desktop/files/browser/media`）、`/api/user-capabilities`、`POST /api/users/{username}/transfer-owner`、Flutter「账户」页与测试。
 - 用户已确认：权限不拆 view/input；不保留旧 `deviceIds` 兼容；先用第一版原型跑起来。
 - 下一步：W4 `screen-media` 采集 helper 与 Pion 视频轨、Flutter 媒体桌面视图；继续 W5 文件页/VPS 部署。
