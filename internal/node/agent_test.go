@@ -4,19 +4,19 @@ import (
 	"testing"
 )
 
-func TestDefaultAgentSpecsIncludeShellAndCliAgents(t *testing.T) {
-	specs := defaultAgentSpecs("/bin/sh")
+func TestDefaultAgentSpecsIncludeCliAgentsOnly(t *testing.T) {
+	specs := defaultAgentSpecs()
 	ids := make(map[string]AgentSpec, len(specs))
 	for _, spec := range specs {
 		ids[spec.ID] = spec
 	}
-	for _, id := range []string{"shell", "dsh", "codex"} {
+	for _, id := range []string{"dsh", "codex"} {
 		if _, ok := ids[id]; !ok {
 			t.Fatalf("missing agent %q in %+v", id, specs)
 		}
 	}
-	if len(ids["shell"].Command) == 0 || ids["shell"].Command[0] != "/bin/sh" {
-		t.Fatalf("shell command = %v", ids["shell"].Command)
+	if _, ok := ids["shell"]; ok {
+		t.Fatal("shell belongs to the terminal page, not the agent workspace")
 	}
 }
 

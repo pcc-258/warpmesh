@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 18:37 CST
+> **最后更新：** 2026-12-21 18:44 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `da63397`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `4becde0`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-21 18:43 Agent 工作台改造成 xterm + 移除 Shell 适配器
+
+- 问题：AgentScreen 仍用 `SelectableText` 渲染 PTY 原始输出，出现 `[?2004h` 等转义乱码；同时默认 Agent 适配器里包含 Shell，导致在 Agent 页面看到的是终端会话。
+- 修复 1：`AgentClient` 改为增量 UTF-8 字节流 + `onOutput`/`onReset`；`AgentScreen` 内嵌 xterm `TerminalView`（JetBrains Mono、ANSI 颜色、原生键盘输入、自动 resize），移除底部「输入指令」文本框。
+- 修复 2：Agent 页面复用 `TerminalToolbar`（键盘、复制、粘贴、中断、Ctrl+C、Esc、Tab、方向键）；支持清屏与结束会话。
+- 修复 3：Node 默认 Agent 只保留 `dsh`、`codex`；Shell 统一走「终端」页面。Mac 节点 `-agents` 同步移除 Shell，VPS 节点重启更新二进制；`-auto-vnc 0` 修正为 `-auto-vnc=0`。
+- 实测 Mac Agent list：`codex` 可用、`dsh` 不可用；VPS 未安装 Codex/DSH 时 Agent 页只显示不可用提示，不再出现 Shell 终端。
+- VPS 与 Mac 节点已更新并重启；Flutter Web 已重新构建部署；Mac 壳应用已重启。
 
 ### 2026-12-21 18:37 终端字体：内置 JetBrains Mono
 

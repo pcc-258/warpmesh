@@ -13,15 +13,27 @@ class AgentClient {
     required this.api,
     required this.deviceId,
     required this.onChanged,
-  });
+    this.onOutput,
+    this.onReset,
+  }) {
+    _rawBytes = StreamController<List<int>>();
+    _decoded = const Utf8Decoder(allowMalformed: true)
+        .bind(_rawBytes.stream)
+        .listen((text) {
+          if (!_disposed) onOutput?.call(text);
+        });
+  }
 
   final ApiClient api;
   final String deviceId;
   final void Function() onChanged;
+  final void Function(String text)? onOutput;
+  final void Function()? onReset;
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
-  final StringBuffer _output = StringBuffer();
+  late final StreamController<List<int>> _rawBytes;
+  late final StreamSubscription<String> _decoded;
 
   bool connected = false;
   bool connecting = false;
@@ -34,8 +46,6 @@ class AgentClient {
   List<AgentInfo> agents = const [];
   int lastSeq = 0;
   bool _disposed = false;
-
-  String get output => _output.toString();
 
   Future<void> connect() async {
     if (_disposed || connecting || connected) return;
@@ -101,8 +111,7 @@ class AgentClient {
         case 'agent:output':
           final rawData = message['data'] as String?;
           if (rawData != null && rawData.isNotEmpty) {
-            final bytes = base64Decode(rawData);
-            _output.write(utf8.decode(bytes, allowMalformed: true));
+            _rawBytes.add(base64Decode(rawData));
           }
           final seq = message['seq'];
           if (seq is num) lastSeq = seq.toInt();
@@ -110,7 +119,9 @@ class AgentClient {
           running = false;
           starting = false;
           final code = message['code'];
-          _output.write('\n[进程已退出${code == null ? '' : '，code=$code'}]\n');
+          _rawBytes.add(
+            utf8.encode('\r\n[进程已退出${code == null ? '' : '，code=$code'}]\r\n'),
+          );
           activeAgentId = null;
           activeAgentName = null;
         case 'agent:error':
@@ -160,10 +171,10 @@ class AgentClient {
     channel.sink.add(jsonEncode(payload));
   }
 
-  void startAgent(AgentInfo agent) {
+  void startAgent(AgentInfo agent, {int cols = 120, int rows = 36}) {
     if (starting || running) return;
-    _output.clear();
     lastSeq = 0;
+    onReset?.call();
     activeAgentId = agent.id;
     activeAgentName = agent.name;
     starting = true;
@@ -172,8 +183,8 @@ class AgentClient {
       'type': 'agent:start',
       'agentId': agent.id,
       'path': '',
-      'cols': 120,
-      'rows': 36,
+      'cols': cols,
+      'rows': rows,
     });
     onChanged();
   }
@@ -209,8 +220,8 @@ class AgentClient {
   }
 
   void clearOutput() {
-    _output.clear();
     lastSeq = 0;
+    onReset?.call();
     onChanged();
   }
 
@@ -230,5 +241,7 @@ class AgentClient {
         await channel.sink.close();
       } catch (_) {}
     }
+    await _rawBytes.close();
+    await _decoded.cancel();
   }
 }

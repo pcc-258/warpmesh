@@ -10,8 +10,8 @@ import (
 	"github.com/pcc-258/warpmesh/internal/protocol"
 )
 
-func defaultAgentSpecs(shell string) []AgentSpec {
-	specs := []AgentSpec{{ID: "shell", Name: "Shell", Kind: "pty", Command: []string{shell}}}
+func defaultAgentSpecs() []AgentSpec {
+	specs := make([]AgentSpec, 0, 2)
 	for _, id := range []string{"dsh", "codex"} {
 		name := strings.ToUpper(id[:1]) + id[1:]
 		spec := AgentSpec{ID: id, Name: name, Kind: "pty", Command: []string{id}}

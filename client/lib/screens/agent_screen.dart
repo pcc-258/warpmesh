@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:xterm/xterm.dart';
 
 import '../core/agent_client.dart';
 import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../widgets/device_glyph.dart';
+import '../widgets/terminal_toolbar.dart';
 import '../widgets/ui.dart';
 
 class AgentScreen extends StatefulWidget {
@@ -21,60 +23,56 @@ class AgentScreen extends StatefulWidget {
 }
 
 class _AgentScreenState extends State<AgentScreen> {
+  late final Terminal _terminal;
+  late final TerminalController _terminalController;
   late final AgentClient _client;
-  final _outputScroll = ScrollController();
-  final _inputController = TextEditingController();
-  int _lastOutputLength = 0;
+  final _terminalKey = GlobalKey<TerminalViewState>();
 
   @override
   void initState() {
     super.initState();
+    _terminalController = TerminalController();
+    _terminal = Terminal(
+      maxLines: 10000,
+      platform: TerminalTargetPlatform.linux,
+      onOutput: (data) {
+        _client.sendRaw(data);
+      },
+      onResize: (cols, rows, _, _) {
+        _client.resize(cols, rows);
+      },
+    );
     _client = AgentClient(
       api: widget.controller.api,
       deviceId: widget.device.id,
       onChanged: _onChanged,
+      onOutput: (text) {
+        _terminal.write(text);
+      },
+      onReset: () {
+        _terminal.write('\x1bc');
+      },
     );
     _client.connect();
   }
 
   void _onChanged() {
-    if (!mounted) return;
-    final grew = _client.output.length > _lastOutputLength;
-    _lastOutputLength = _client.output.length;
-    setState(() {});
-    if (grew) _scrollToBottom();
-  }
-
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_outputScroll.hasClients) return;
-      _outputScroll.animateTo(
-        _outputScroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-      );
-    });
+    if (mounted) setState(() {});
   }
 
   void _start(AgentInfo agent) {
     if (_client.running || _client.starting) return;
-    _client.startAgent(agent);
-    _lastOutputLength = 0;
-  }
-
-  void _send() {
-    final text = _inputController.text;
-    if (text.trim().isEmpty || !_client.running) return;
-    _client.sendInput(text);
-    _inputController.clear();
-    _scrollToBottom();
+    _client.startAgent(
+      agent,
+      cols: _terminal.viewWidth,
+      rows: _terminal.viewHeight,
+    );
   }
 
   @override
   void dispose() {
     _client.dispose();
-    _outputScroll.dispose();
-    _inputController.dispose();
+    _terminalController.dispose();
     super.dispose();
   }
 
@@ -154,8 +152,8 @@ class _AgentScreenState extends State<AgentScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: 124, child: sidebar),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 110, child: sidebar),
+                  const SizedBox(width: 12, height: 10),
                   Expanded(child: console),
                 ],
               ),
@@ -168,7 +166,7 @@ class _AgentScreenState extends State<AgentScreen> {
 
   Widget _buildAgentPanel(BuildContext context, {required bool wide}) {
     final scheme = Theme.of(context).colorScheme;
-    final panel = SurfaceCard(
+    return SurfaceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +194,12 @@ class _AgentScreenState extends State<AgentScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
+          Text(
+            '只列出 AI Agent CLI；Shell 请从「终端」进入。',
+            style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
           if (_client.connecting)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
@@ -222,7 +225,7 @@ class _AgentScreenState extends State<AgentScreen> {
             Expanded(
               child: Center(
                 child: Text(
-                  '该节点尚未配置 Agent',
+                  '该节点未配置 AI Agent',
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,
@@ -264,11 +267,11 @@ class _AgentScreenState extends State<AgentScreen> {
         ],
       ),
     );
-    return panel;
   }
 
   Widget _buildConsole(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final hasSession = _client.running || _client.starting;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -287,7 +290,7 @@ class _AgentScreenState extends State<AgentScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 12,
+                      vertical: 10,
                     ),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHighest.withValues(
@@ -326,9 +329,9 @@ class _AgentScreenState extends State<AgentScreen> {
                             ),
                           ),
                         ),
-                        if (_client.output.isNotEmpty)
+                        if (_client.activeAgentId != null)
                           IconButton(
-                            tooltip: '清空输出',
+                            tooltip: '清屏',
                             onPressed: _client.clearOutput,
                             icon: const Icon(
                               Icons.cleaning_services_outlined,
@@ -336,34 +339,64 @@ class _AgentScreenState extends State<AgentScreen> {
                             ),
                             visualDensity: VisualDensity.compact,
                           ),
+                        if (hasSession)
+                          IconButton(
+                            tooltip: '结束会话',
+                            onPressed: _client.closeAgent,
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            visualDensity: VisualDensity.compact,
+                          ),
                       ],
                     ),
                   ),
                   Expanded(
-                    child: Container(
-                      color: const Color(0xFF0B1117),
-                      child: Scrollbar(
-                        controller: _outputScroll,
-                        child: SingleChildScrollView(
-                          controller: _outputScroll,
-                          padding: const EdgeInsets.all(16),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: SelectableText(
-                              _client.output.isEmpty
-                                  ? (_client.running
-                                        ? '等待输出…'
-                                        : '选择一个 Agent 开始会话。支持 Shell、DSH、Codex（按节点已安装的可执行文件探测）。')
-                                  : _client.output,
-                              style: const TextStyle(
-                                color: Color(0xFFD7E2EE),
-                                fontFamily: 'monospace',
-                                fontSize: 12.5,
-                                height: 1.55,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Stack(
+                        children: [
+                          TerminalView(
+                            _terminal,
+                            key: _terminalKey,
+                            controller: _terminalController,
+                            theme: TerminalThemes.defaultTheme,
+                            textStyle: const TerminalStyle(
+                              fontSize: 12.5,
+                              height: 1.35,
+                              fontFamily: 'JetBrainsMono',
+                              fontFamilyFallback: [
+                                'Menlo',
+                                'Courier New',
+                                'monospace',
+                              ],
+                            ),
+                            padding: const EdgeInsets.all(12),
+                            autofocus: true,
+                            deleteDetection: true,
+                            keyboardType: TextInputType.text,
+                          ),
+                          if (!hasSession && _client.activeAgentId == null)
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: Container(
+                                  color: const Color(0xCC0B1117),
+                                  child: Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(20),
+                                      child: Text(
+                                        '选择一个 Agent 开始会话。\nShell 已移至「终端」页面；Codex / DSH 为 PTY CLI，因此直接内嵌终端渲染。',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          height: 1.55,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -372,54 +405,13 @@ class _AgentScreenState extends State<AgentScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        SurfaceCard(
-          padding: const EdgeInsets.all(10),
-          radius: 18,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _inputController,
-                  enabled: _client.running,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: InputDecoration(
-                    hintText: _client.running
-                        ? '输入指令，Enter 发送'
-                        : 'Agent 运行后可输入',
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 11,
-                    ),
-                  ),
-                ),
-              ),
-              if (_client.running)
-                IconButton(
-                  tooltip: '中断当前任务',
-                  onPressed: _client.interrupt,
-                  icon: const Icon(Icons.stop_circle_outlined),
-                ),
-              const SizedBox(width: 4),
-              FilledButton(
-                onPressed: _client.running ? _send : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-                child: const Icon(Icons.arrow_upward_rounded, size: 19),
-              ),
-            ],
-          ),
+        const SizedBox(height: 10),
+        TerminalToolbar(
+          terminal: _terminal,
+          controller: _terminalController,
+          terminalKey: _terminalKey,
+          onInterrupt: _client.running ? _client.interrupt : null,
+          interruptLabel: '中断',
         ),
       ],
     );

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
@@ -6,6 +5,7 @@ import '../core/app_controller.dart';
 import '../core/models.dart';
 import '../core/terminal_client.dart';
 import '../widgets/device_glyph.dart';
+import '../widgets/terminal_toolbar.dart';
 import '../widgets/ui.dart';
 
 class TerminalScreen extends StatefulWidget {
@@ -55,47 +55,6 @@ class _TerminalScreenState extends State<TerminalScreen> {
 
   void _onChanged() {
     if (mounted) setState(() {});
-  }
-
-  void _sendKey(TerminalKey key, {bool ctrl = false}) {
-    _terminal.keyInput(key, ctrl: ctrl);
-    _terminalKey.currentState?.requestKeyboard();
-  }
-
-  Future<void> _copySelection() async {
-    final selection = _terminalController.selection;
-    if (selection == null) {
-      _showSnack('先长按终端选择文本，再点复制');
-      return;
-    }
-    final text = _terminal.buffer.getText(selection);
-    if (text.isEmpty) {
-      _showSnack('没有选中可复制的文本');
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: text));
-    _terminalController.clearSelection();
-    _showSnack('已复制 ${text.length} 个字符');
-  }
-
-  Future<void> _pasteClipboard() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text;
-    if (text == null || text.isEmpty) {
-      _showSnack('剪贴板为空');
-      return;
-    }
-    _terminal.paste(text);
-    _showSnack('已粘贴 ${text.length} 个字符');
-  }
-
-  void _showSnack(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-      );
   }
 
   @override
@@ -200,95 +159,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
                 ),
               ),
             ),
-            SurfaceCard(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              radius: 16,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _TermButton(
-                      icon: Icons.keyboard_rounded,
-                      label: '键盘',
-                      onTap: () => _terminalKey.currentState?.requestKeyboard(),
-                    ),
-                    _TermButton(
-                      icon: Icons.copy_rounded,
-                      label: '复制',
-                      onTap: _copySelection,
-                    ),
-                    _TermButton(
-                      icon: Icons.paste_rounded,
-                      label: '粘贴',
-                      onTap: _pasteClipboard,
-                    ),
-                    const SizedBox(width: 4),
-                    _TermButton(
-                      icon: Icons.stop_circle_outlined,
-                      label: 'Ctrl+C',
-                      onTap: () => _sendKey(TerminalKey.keyC, ctrl: true),
-                    ),
-                    _TermButton(
-                      label: 'Esc',
-                      onTap: () => _sendKey(TerminalKey.escape),
-                    ),
-                    _TermButton(
-                      label: 'Tab',
-                      onTap: () => _sendKey(TerminalKey.tab),
-                    ),
-                    _TermButton(
-                      icon: Icons.keyboard_arrow_up_rounded,
-                      label: '↑',
-                      onTap: () => _sendKey(TerminalKey.arrowUp),
-                    ),
-                    _TermButton(
-                      icon: Icons.keyboard_arrow_down_rounded,
-                      label: '↓',
-                      onTap: () => _sendKey(TerminalKey.arrowDown),
-                    ),
-                    _TermButton(
-                      icon: Icons.keyboard_arrow_left_rounded,
-                      label: '←',
-                      onTap: () => _sendKey(TerminalKey.arrowLeft),
-                    ),
-                    _TermButton(
-                      icon: Icons.keyboard_arrow_right_rounded,
-                      label: '→',
-                      onTap: () => _sendKey(TerminalKey.arrowRight),
-                    ),
-                  ],
-                ),
-              ),
+            TerminalToolbar(
+              terminal: _terminal,
+              controller: _terminalController,
+              terminalKey: _terminalKey,
             ),
             const SizedBox(height: 8),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TermButton extends StatelessWidget {
-  const _TermButton({this.icon, required this.label, required this.onTap});
-
-  final IconData? icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: TextButton.icon(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 38),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          foregroundColor: scheme.onSurface,
-        ),
-        icon: icon == null ? null : Icon(icon, size: 16),
-        label: Text(label, style: const TextStyle(fontSize: 12)),
       ),
     );
   }

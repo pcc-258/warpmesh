@@ -291,7 +291,7 @@ func New(cfg Config) (*Node, error) {
 		}
 	}
 	if len(cfg.Agents) == 0 {
-		cfg.Agents = defaultAgentSpecs(cfg.Shell)
+		cfg.Agents = defaultAgentSpecs()
 	}
 	if cfg.VNCPort == 0 {
 		cfg.VNCPort = 5900
