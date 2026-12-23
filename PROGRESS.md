@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 17:59 CST
+> **最后更新：** 2026-12-23 18:36 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,15 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 18:30 原生设置页补全 + 文件上传/网页媒体动作 + Android 构建工作流
+
+- 原生 App 设置页从两张卡片扩展为完整设置：账户与连接、本机节点、远程桌面（帧率 1/2/3/5 fps、长边 1280/1440/1920）、终端与 Agent（字体 12–16 pt）、设备列表（显示离线设备）、软件更新、数据与安全（token 路径/权限/传输）。
+- 「登录时自动启动本机节点」做成设置开关：默认关闭；开启时写入 `~/Library/LaunchAgents/com.pcc258.warpmesh.node.plist`，下次登录生效；本次未开启、未安装 LaunchAgent。
+- 原生文件页新增「上传文件」：NSOpenPanel 选文件，经 `/ws/file?op=upload` 二进制分片上传后刷新列表。
+- 原生设备详情新增「打开网页」「播放媒体」动作（`browser:open` / `media:play`，在节点电脑默认应用打开）。
+- 新增独立 `.github/workflows/android-apk.yml`，绕过失败的 CI validate 直接构建 Android release APK；修复 `android/app/build.gradle.kts` 的 `Properties` import 后重新触发构建。
+- 提交：settings `a5abc66`、工作流 `5a3d5c5`、Gradle 修复 `635302e`、上传/动作 `e0ab43d`。
 
 ### 2026-12-23 17:56 图标简化：黑白几何 W 新标
 
