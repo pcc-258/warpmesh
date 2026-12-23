@@ -107,7 +107,17 @@ final class APIClient {
         return (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
     }
 
+    func updateUser(_ username: String, password: String?, role: String, grants: [[String: Any]]) async throws {
+        var body: [String: Any] = ["role": role, "grants": grants]
+        if let password, !password.isEmpty { body["password"] = password }
+        _ = try await request("PATCH", "/api/users/\(username)", body: body)
+    }
+
     func deleteUser(_ username: String) async throws {
         _ = try await request("DELETE", "/api/users/\(username)")
+    }
+
+    func transferOwner(_ username: String) async throws {
+        _ = try await request("POST", "/api/users/\(username)/transfer-owner", body: [:])
     }
 }

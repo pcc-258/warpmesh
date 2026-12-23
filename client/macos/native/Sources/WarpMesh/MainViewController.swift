@@ -46,9 +46,10 @@ final class MainViewController: NSViewController {
 
         let devicesBtn = navButton("设备", symbol: "desktopcomputer", action: #selector(showDevices))
         let localBtn = navButton("本机", symbol: "laptopcomputer", action: #selector(showLocal))
+        let accountsBtn = navButton("账户", symbol: "person.2", action: #selector(showAccounts))
         let settingsBtn = navButton("设置", symbol: "gearshape", action: #selector(showSettings))
-        navButtons = ["devices": devicesBtn, "local": localBtn, "settings": settingsBtn]
-        let navStack = vstack([devicesBtn, localBtn, settingsBtn], spacing: 5)
+        navButtons = ["devices": devicesBtn, "local": localBtn, "accounts": accountsBtn, "settings": settingsBtn]
+        let navStack = vstack([devicesBtn, localBtn, accountsBtn, settingsBtn], spacing: 5)
 
         let accountCard = CardView(radius: 13)
         accountCard.layer?.backgroundColor = WMTheme.panel.withAlphaComponent(0.7).cgColor
@@ -93,6 +94,7 @@ final class MainViewController: NSViewController {
         }
         switch target {
         case "local": showLocal()
+        case "accounts": showAccounts()
         case "settings": showSettings()
         case "detail":
             if let device = model.devices.first(where: { $0.online }) { showDeviceDetail(device) }
@@ -168,6 +170,9 @@ final class MainViewController: NSViewController {
     }
     @objc func showLocal() {
         setContent(LocalNodeViewController(model: model, main: self), nav: "local")
+    }
+    @objc func showAccounts() {
+        setContent(AccountsViewController(model: model, main: self), nav: "accounts")
     }
     @objc func showSettings() {
         setContent(SettingsViewController(model: model, main: self), nav: "settings")
