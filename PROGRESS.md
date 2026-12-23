@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 17:54 CST
+> **最后更新：** 2026-12-23 17:57 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `80aa8da`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `3c161d6`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,12 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 17:56 图标简化：黑白几何 W 新标
+
+- 按用户参考的 OpenDesign 风格重做：白底圆角块、黑色粗线圆环（左下改为直角方角）、内部仅保留一个圆头粗 W，去掉渐变、网格、发光和多节点，统一为黑白极简几何。
+- 同步替换原生 macOS AppIcon.icns + Info.plist、Flutter macOS/Android/Web/Windows 全部图标资产；VPS Web 重新部署并验证 `/icons/Icon-512.png` 200。
+- 已 commit/push 到 main 与 feat/workbench。
 
 ### 2026-12-23 17:53 统一品牌图标（Mac / Flutter macOS / Android / Web / Windows）
 
