@@ -1,0 +1,60 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Decode Android signing key (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > client/android/app/warpmesh-release.jks
+            cat > client/android/key.properties <<PROPS
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=warpmesh-release.jks
+          PROPS
+          else
+            echo "No Android signing secret configured; using debug signing."
+          fi
+      - name: Build APK
+        run: |
+          cd client
+          flutter pub get
+          flutter build apk --release
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          cp client/build/app/outputs/flutter-apk/app-release.apk dist/warpmesh-workbench-android.apk
+          sha256sum dist/warpmesh-workbench-android.apk > dist/warpmesh-workbench-android.apk.sha256
+          ls -lh dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: warpmesh-android
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
