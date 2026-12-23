@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 18:59 CST
+> **最后更新：** 2026-12-23 19:12 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,18 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 19:04 远程桌面自适应模式：高清优先 / 流畅优先
+
+- 协议新增 `qualityMode`；原生设置新增「画质模式」：高清优先 / 流畅优先。
+- helper 新增 stdin `fps` 命令（动态丢帧降/升帧率），与 `quality`、`scale` 一起由 Node 实时控制。
+- Node 自适应控制器：
+  - 高清优先：拥塞时先降 FPS（最低 6，极端 3），再降 JPEG 质量，最后才降分辨率；恢复时先恢复分辨率与质量，最后升 FPS。
+  - 流畅优先：拥塞时先降分辨率（最低 0.25 scale），再降质量，最后才降 FPS（最低 6/12）；恢复时先升 FPS，再升质量与分辨率。
+  - 发送耗时超过帧间隔 1.2 倍判拥塞（连续 2 帧），低于 0.5 倍判有余量（连续 6 帧），避免抖动。
+- Flutter 客户端发送 `qualityMode: clarity`；原生默认 24 fps、高清优先。
+- 本机 helper 动态命令验证：30 fps → 运行中切 10 fps + scale 0.5，帧率与码率即时下降。
+- Node 已重启，最新二进制/helper 已安装。
 
 ### 2026-12-23 19:00 远程桌面高帧率：ScreenCaptureKit 30 fps + 自适应质量/分辨率
 

@@ -19,6 +19,11 @@ enum AppPreferences {
         set { defaults.set(newValue, forKey: "wm.screenWidth") }
     }
 
+    static var qualityMode: String {
+        get { defaults.string(forKey: "wm.qualityMode") == "fluency" ? "fluency" : "clarity" }
+        set { defaults.set(newValue == "fluency" ? "fluency" : "clarity", forKey: "wm.qualityMode") }
+    }
+
     static var terminalFontSize: Double {
         get {
             let value = defaults.double(forKey: "wm.terminalFontSize")

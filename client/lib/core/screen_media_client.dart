@@ -53,7 +53,7 @@ class ScreenMediaClient {
       _send({
         'type': 'screen-media:start',
         'displayId': 'main',
-        'maxFps': 24,
+        'maxFps': 24, 'qualityMode': 'clarity',
         'width': 1440,
       });
     } catch (e) {

@@ -97,20 +97,21 @@ type Message struct {
 	RTCConfig *RTCConfig `json:"rtcConfig,omitempty"`
 
 	// Screen media and remote input.
-	DisplayID  string        `json:"displayId,omitempty"`
-	Displays   []DisplayInfo `json:"displays,omitempty"`
-	X          float64       `json:"x,omitempty"`
-	Y          float64       `json:"y,omitempty"`
-	Width      int           `json:"width,omitempty"`
-	Height     int           `json:"height,omitempty"`
-	Button     int           `json:"button,omitempty"`
-	Buttons    int           `json:"buttons,omitempty"`
-	DeltaX     float64       `json:"deltaX,omitempty"`
-	DeltaY     float64       `json:"deltaY,omitempty"`
-	Modifiers  []string      `json:"modifiers,omitempty"`
-	MaxFPS     int           `json:"maxFps,omitempty"`
-	MaxBitrate int           `json:"maxBitrate,omitempty"`
-	Codec      string        `json:"codec,omitempty"`
+	DisplayID   string        `json:"displayId,omitempty"`
+	Displays    []DisplayInfo `json:"displays,omitempty"`
+	X           float64       `json:"x,omitempty"`
+	Y           float64       `json:"y,omitempty"`
+	Width       int           `json:"width,omitempty"`
+	Height      int           `json:"height,omitempty"`
+	Button      int           `json:"button,omitempty"`
+	Buttons     int           `json:"buttons,omitempty"`
+	DeltaX      float64       `json:"deltaX,omitempty"`
+	DeltaY      float64       `json:"deltaY,omitempty"`
+	Modifiers   []string      `json:"modifiers,omitempty"`
+	MaxFPS      int           `json:"maxFps,omitempty"`
+	QualityMode string        `json:"qualityMode,omitempty"`
+	MaxBitrate  int           `json:"maxBitrate,omitempty"`
+	Codec       string        `json:"codec,omitempty"`
 }
 
 // DisplayInfo describes one capturable display on a managed device.

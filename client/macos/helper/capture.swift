@@ -5,12 +5,15 @@ import CoreVideo
 import CoreImage
 import ImageIO
 import UniformTypeIdentifiers
+import QuartzCore
 
 final class CaptureOutput: NSObject, SCStreamOutput {
     let context = CIContext(options: [.useSoftwareRenderer: false])
     let writeLock = NSLock()
     var quality: Double
     var scale: Double = 1.0
+    var targetFPS: Double = 30
+    var lastEmit: CFTimeInterval = 0
     var frames = 0
 
     init(quality: Double) { self.quality = quality }
@@ -18,9 +21,16 @@ final class CaptureOutput: NSObject, SCStreamOutput {
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, sampleBuffer.isValid, let pixelBuffer = sampleBuffer.imageBuffer else { return }
         let ci = CIImage(cvPixelBuffer: pixelBuffer)
+        let now = CACurrentMediaTime()
         writeLock.lock()
         let q = quality
         let s = scale
+        let cap = targetFPS
+        if cap > 0 && lastEmit > 0 && now - lastEmit < (1.0 / cap) - 0.004 {
+            writeLock.unlock()
+            return
+        }
+        lastEmit = now
         writeLock.unlock()
         let output = s < 0.995 ? ci.transformed(by: CGAffineTransform(scaleX: s, y: s)) : ci
         guard let cg = context.createCGImage(output, from: output.extent) else { return }
@@ -59,6 +69,7 @@ while !args.isEmpty {
 
 let cap = CaptureOutput(quality: quality)
 cap.scale = initialScale
+cap.targetFPS = Double(fps)
 
 // stdin control: "quality 0.6", "fps 15" (fps is applied by dropping? capture stream only supports static; quality applies live)
 let controlQueue = DispatchQueue(label: "capture.control", qos: .utility)
@@ -69,6 +80,8 @@ controlQueue.async {
             cap.writeLock.lock(); cap.quality = max(0.2, min(0.95, value)); cap.writeLock.unlock()
         } else if parts.count == 2, parts[0] == "scale", let value = Double(parts[1]) {
             cap.writeLock.lock(); cap.scale = max(0.2, min(1.0, value)); cap.writeLock.unlock()
+        } else if parts.count == 2, parts[0] == "fps", let value = Double(parts[1]) {
+            cap.writeLock.lock(); cap.targetFPS = max(1, min(60, value)); cap.writeLock.unlock()
         }
     }
 }

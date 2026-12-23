@@ -10,6 +10,7 @@ final class SettingsViewController: NSViewController {
     private var autoStartSwitch: NSSwitch!
     private var offlineSwitch: NSSwitch!
     private var fpsPopup: NSPopUpButton!
+    private var modePopup: NSPopUpButton!
     private var widthPopup: NSPopUpButton!
     private var fontPopup: NSPopUpButton!
 
@@ -96,6 +97,10 @@ final class SettingsViewController: NSViewController {
         ])
 
         // Remote desktop
+        modePopup = NSPopUpButton()
+        modePopup.addItems(withTitles: ["高清优先", "流畅优先"])
+        modePopup.selectItem(at: AppPreferences.qualityMode == "fluency" ? 1 : 0)
+        modePopup.target = self; modePopup.action = #selector(modeChanged(_:))
         fpsPopup = NSPopUpButton()
         let fpsValues = [1, 5, 15, 24, 30]
         fpsPopup.addItems(withTitles: fpsValues.map { "\($0) fps" })
@@ -107,7 +112,8 @@ final class SettingsViewController: NSViewController {
         widthPopup.selectItem(at: widthValues.firstIndex(of: AppPreferences.screenMaxWidth) ?? 1)
         widthPopup.target = self; widthPopup.action = #selector(widthChanged(_:))
         let remoteCard = card("远程桌面", [
-            settingRow("采集帧率", "ScreenCaptureKit 30 fps；默认 24 fps，1 fps 最低档", fpsPopup),
+            settingRow("画质模式", "高清优先：先降 FPS 保清晰度；流畅优先：先降分辨率保 FPS", modePopup),
+            settingRow("最高帧率", "ScreenCaptureKit 最高 30 fps；默认 24 fps，自动下调/恢复", fpsPopup),
             settingRow("画面长边", "主屏 JPEG 缩放长边，默认 1440 px；最高 2560 px", widthPopup),
             label("远程桌面输入需要 macOS 辅助功能权限；屏幕采集需要屏幕录制权限。", size: 11, color: WMTheme.muted),
         ])
@@ -209,6 +215,10 @@ final class SettingsViewController: NSViewController {
             noteLabel.textColor = want ? WMTheme.yellow : WMTheme.muted
         }
         statusLabel.stringValue = manager.registered ? (manager.running ? "本机节点已注册并运行中" : "本机节点已注册，当前已停止") : "本机尚未注册为节点"
+    }
+
+    @objc private func modeChanged(_ sender: NSPopUpButton) {
+        AppPreferences.qualityMode = sender.indexOfSelectedItem == 1 ? "fluency" : "clarity"
     }
 
     @objc private func fpsChanged(_ sender: NSPopUpButton) {

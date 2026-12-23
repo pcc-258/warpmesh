@@ -65,8 +65,12 @@ func (a *Node) handleScreenMediaStart(msg protocol.Message) error {
 		maxDim = 3840
 	}
 	if a.usesCaptureHelper() {
+		mode := msg.QualityMode
+		if mode != "fluency" {
+			mode = "clarity"
+		}
 		safeGo("screen capture helper", func() {
-			a.captureWithHelper(ctx, msg.SessionID, maxFPS, maxDim)
+			a.captureWithHelper(ctx, msg.SessionID, maxFPS, maxDim, mode)
 		})
 	} else {
 		safeGo("screen capture", func() {
@@ -86,7 +90,7 @@ func (a *Node) usesCaptureHelper() bool {
 
 // captureWithHelper reads length-prefixed JPEG frames from the native
 // ScreenCaptureKit helper and adapts JPEG quality to the relay write latency.
-func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, maxDim int) {
+func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, maxDim int, mode string) {
 	helper := a.cfg.CaptureHelper
 	quality := 0.72
 	scale := 1.0
@@ -131,7 +135,14 @@ func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, 
 		}()
 	}
 	reader := bufio.NewReaderSize(stdout, 2<<20)
-	interval := time.Second / time.Duration(maxFPS)
+	currentFPS := maxFPS
+	lastAdjust := time.Now()
+	congestStreak, spareStreak := 0, 0
+	apply := func() {
+		// Helper applies the three knobs live; keep commands ordered and sparse.
+		_, _ = fmt.Fprintf(stdin, "fps %d\nquality %.2f\nscale %.2f\n", currentFPS, quality, scale)
+		lastAdjust = time.Now()
+	}
 	for {
 		if ctx.Err() != nil {
 			return
@@ -163,25 +174,77 @@ func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, 
 			return
 		}
 		sendDelay := time.Since(started)
-		next := quality
-		if sendDelay > interval*12/10 {
-			next = quality - 0.08
-		} else if sendDelay < interval*5/10 {
-			next = quality + 0.04
+		interval := time.Second / time.Duration(currentFPS)
+		changed := false
+		congested := sendDelay > interval*12/10
+		spare := sendDelay < interval*5/10
+		if congested {
+			spareStreak = 0
+			congestStreak++
+		} else if spare {
+			congestStreak = 0
+			spareStreak++
+		} else {
+			congestStreak, spareStreak = 0, 0
 		}
-		if next < 0.35 {
-			next = 0.35
+		if congested && congestStreak >= 2 && time.Since(lastAdjust) > 120*time.Millisecond {
+			congestStreak = 0
+			if mode == "fluency" {
+				// 流畅优先: sacrifice resolution first, then quality, keep FPS up.
+				switch {
+				case scale > 0.25:
+					scale = max(0.25, scale-0.10)
+				case quality > 0.40:
+					quality = max(0.35, quality-0.06)
+				case currentFPS > 12:
+					currentFPS = max(12, currentFPS-4)
+				case currentFPS > 6:
+					currentFPS = max(6, currentFPS-2)
+				}
+			} else {
+				// 高清优先: sacrifice FPS first, then compression quality; resolution last.
+				switch {
+				case currentFPS > 6:
+					currentFPS = max(6, currentFPS-4)
+				case quality > 0.50:
+					quality = max(0.45, quality-0.06)
+				case scale > 0.40:
+					scale = max(0.40, scale-0.08)
+				case currentFPS > 3:
+					currentFPS = max(3, currentFPS-1)
+				}
+			}
+			changed = true
+		} else if spare && spareStreak >= 6 && time.Since(lastAdjust) > 300*time.Millisecond {
+			spareStreak = 0
+			if mode == "fluency" {
+				// 流畅优先: restore FPS first, then quality, then resolution.
+				switch {
+				case currentFPS < maxFPS:
+					currentFPS = min(maxFPS, currentFPS+4)
+				case quality < 0.85:
+					quality = min(0.85, quality+0.04)
+				case scale < 1.0:
+					scale = min(1.0, scale+0.05)
+				}
+			} else {
+				// 高清优先: restore resolution first, then quality, then FPS.
+				switch {
+				case scale < 1.0:
+					scale = min(1.0, scale+0.05)
+				case quality < 0.85:
+					quality = min(0.85, quality+0.04)
+				case currentFPS < maxFPS:
+					currentFPS = min(maxFPS, currentFPS+2)
+				}
+			}
+			changed = true
 		}
-		if next > 0.88 {
-			next = 0.88
-		}
-		if next != quality {
-			quality = next
-			_, _ = fmt.Fprintf(stdin, "quality %.2f\n", quality)
+		if changed {
+			apply()
 		}
 	}
 }
-
 func (a *Node) stopMediaStream(sessionID string) {
 	a.mu.Lock()
 	cancel := a.mediaStreams[sessionID]

@@ -737,7 +737,7 @@ final class ScreenMediaViewController: NSViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let back = ClosureButton(title: "‹ 返回") { [weak self] in guard let self else { return }; self.main?.showDeviceDetail(self.device) }
-        let header = hstack([back, vstack([label("\(device.name) · 远程桌面", size: 16, weight: .semibold), label("\(AppPreferences.screenFps) fps JPEG 原型 · 点击、拖动、滚动、键盘输入", size: 11, color: WMTheme.muted)], spacing: 2), spacer(), statusLabel], spacing: 10)
+        let header = hstack([back, vstack([label("\(device.name) · 远程桌面", size: 16, weight: .semibold), label("\(AppPreferences.qualityMode == "fluency" ? "流畅优先" : "高清优先") · 最高 \(AppPreferences.screenFps) fps · 自动清晰度/FPS · 点击、拖动、键盘输入", size: 11, color: WMTheme.muted)], spacing: 2), spacer(), statusLabel], spacing: 10)
         errorLabel.maximumNumberOfLines = 2
         errorLabel.isHidden = true
         imageView.wantsLayer = true
@@ -811,7 +811,7 @@ final class ScreenMediaViewController: NSViewController {
                 self?.statusLabel.textColor = WMTheme.muted
             }
             c.connect()
-            c.sendJSON(["type": "screen-media:start", "displayId": "main", "maxFps": AppPreferences.screenFps, "width": AppPreferences.screenMaxWidth])
+            c.sendJSON(["type": "screen-media:start", "displayId": "main", "maxFps": AppPreferences.screenFps, "width": AppPreferences.screenMaxWidth, "qualityMode": AppPreferences.qualityMode])
             statusLabel.stringValue = "已连接"
             statusLabel.textColor = WMTheme.green
         } catch {
