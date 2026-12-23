@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 18:36 CST
+> **最后更新：** 2026-12-23 18:45 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -17,7 +17,7 @@
 | W2 | 登录、设备、Agent、终端、文件、远程桌面、原生 macOS 客户端 | ✅ 完成可用版本 |
 | W3 | 唯一 Owner、细粒度 grants、用户管理、越权测试 | ✅ 完成 |
 | W4 | `screen-media` 远程桌面 | ✅ 可用原型完成：macOS JPEG 帧采集 + 输入注入 + Flutter/原生桌面页；WebRTC 视频轨为后续升级项 |
-| W5 | 文件、浏览器/媒体、Flutter Web 部署、设置、注册、更新、图标 | ✅ 核心完成：文件浏览/下载、Flutter Web 与原生 App 已部署、更新源与注册流程已做；文件上传与浏览器/媒体 UI 尚未做 |
+| W5 | 文件、浏览器/媒体、Flutter Web 部署、设置、注册、更新、图标 | ✅ 完成：文件浏览/下载/上传、浏览器/媒体动作、Flutter Web 与原生 App、设置页、注册、更新源、图标；Android APK 已构建 |
 | W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ☐ 未开始（后续阶段） |
 
 图例：✅ 已完成当前范围　◐ 部分完成　☐ 未开始
@@ -77,6 +77,16 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 18:42 Android APK 构建成功并上线下载
+
+- 独立工作流 `.github/workflows/android-apk.yml` 构建成功（run 51308286213 首次因 Gradle `Properties` 导入失败，修复后 run 51309826483 成功）。
+- APK 产物：`warpmesh-workbench-android.apk`（86.4 MB，通用 release APK）。
+- 下载地址：`https://warpmesh.duckdns.org/downloads/warpmesh-workbench-android.apk`
+- SHA-256：`1c81cf400cde1b3ec3c112bbd8f4320d2d8a72a3cb5ae4c5fcb586c16a5848f0`
+- 已上传到 VPS `/opt/warpmesh/workbench/downloads/`，实测返回 200，字节 90,606,848。
+- 注意：当前 workflow 未配置 `ANDROID_KEYSTORE_*` Secrets，APK 使用临时 debug 签名；首次安装可用，后续版本覆盖安装前需配置固定签名 Secrets。
+- 原生客户端设置页、文件上传、网页/媒体动作均已实现；本机开机启动开关默认关闭，已验证 LaunchAgent 未写入。
 
 ### 2026-12-23 18:30 原生设置页补全 + 文件上传/网页媒体动作 + Android 构建工作流
 
