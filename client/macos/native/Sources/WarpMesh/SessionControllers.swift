@@ -396,6 +396,46 @@ func downloadFile(api: APIClient, deviceID: String, path: String) async throws -
     }
 }
 
+func uploadFile(api: APIClient, deviceID: String, directory: String, name: String, data: Data) async throws -> Void {
+    let client = try await api.openWebSocket(device: deviceID, kind: "files", path: "/ws/file", query: [
+        "op": "upload", "name": name, "path": directory, "size": String(data.count)
+    ])
+    return try await withCheckedThrowingContinuation { continuation in
+        var finished = false
+        client.onText = { text in
+            guard !finished, let obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
+            if type == "file:done" || type == "file:upload:done" {
+                finished = true
+                client.close()
+                continuation.resume()
+            } else if type == "file:error" {
+                finished = true
+                client.close()
+                continuation.resume(throwing: APIError(message: obj["error"] as? String ?? "文件上传失败", status: 0))
+            }
+        }
+        client.onClosed = { message in
+            if !finished {
+                finished = true
+                continuation.resume(throwing: APIError(message: message ?? "文件上传连接已断开", status: 0))
+            }
+        }
+        client.connect()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            var offset = 0
+            let chunkSize = 64 * 1024
+            while offset < data.count {
+                let end = min(offset + chunkSize, data.count)
+                client.sendBinary(data.subdata(in: offset..<end))
+                offset = end
+                try? await Task.sleep(nanoseconds: 4_000_000)
+            }
+            client.sendJSON(["type": "file:upload:done"])
+        }
+    }
+}
+
 final class FilesViewController: NSViewController {
     let model: AppModel
     let device: ServerDevice
@@ -461,7 +501,8 @@ final class FilesViewController: NSViewController {
         rootsRow.translatesAutoresizingMaskIntoConstraints = false
         upBtn = ClosureButton(title: "上一级") { [weak self] in self?.goUp() }
         let refresh = ClosureButton(title: "刷新") { [weak self] in guard let self, !self.currentPath.isEmpty else { return }; self.list(self.currentPath) }
-        let nav = hstack([rootsRow, spacer(), upBtn, refresh], spacing: 6)
+        let uploadButton = ClosureButton(title: "上传文件") { [weak self] in self?.chooseUpload() }
+        let nav = hstack([rootsRow, spacer(), uploadButton, upBtn, refresh], spacing: 6)
         let pathCard = CardView()
         pathCard.addSubview(pathLabel)
         NSLayoutConstraint.activate([
@@ -590,6 +631,29 @@ final class FilesViewController: NSViewController {
         return String(p[..<idx])
     }
     private func goUp() { if let p = parentPath() { list(p) } }
+
+    private func chooseUpload() {
+        guard !currentPath.isEmpty else { return }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let name = url.lastPathComponent
+        noticeLabel.isHidden = true
+        Task { @MainActor in
+            do {
+                let data = try Data(contentsOf: url)
+                try await uploadFile(api: model.api, deviceID: device.id, directory: currentPath, name: name, data: data)
+                noticeLabel.stringValue = "已上传：\(name)（\(formatBytes(Int64(data.count)))）"
+                noticeLabel.isHidden = false
+                list(currentPath)
+            } catch {
+                errorLabel.stringValue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                errorLabel.isHidden = false
+            }
+        }
+    }
 
     private func download(_ entry: FileEntry) {
         noticeLabel.isHidden = true

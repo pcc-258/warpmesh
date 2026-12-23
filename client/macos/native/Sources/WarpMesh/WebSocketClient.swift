@@ -55,6 +55,11 @@ final class WebSocketClient {
         task.send(.string(text)) { _ in }
     }
 
+    func sendBinary(_ data: Data) {
+        guard !closed, !data.isEmpty else { return }
+        task.send(.data(data)) { _ in }
+    }
+
     func close() {
         guard !closed else { return }
         closed = true

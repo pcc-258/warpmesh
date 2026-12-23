@@ -52,9 +52,19 @@ final class DeviceDetailViewController: NSViewController {
             })
         }
         if device.online, c?.files == true {
-            actions.append(actionRow("文件", subtitle: "浏览节点目录并下载文件", symbol: "folder", color: WMTheme.orange) { [weak self] in
+            actions.append(actionRow("文件", subtitle: "浏览节点目录、下载与上传文件", symbol: "folder", color: WMTheme.orange) { [weak self] in
                 guard let self else { return }
                 self.main?.showSession(FilesViewController(model: self.model, device: self.device, main: self.main!))
+            })
+        }
+        if device.online, c?.browser == true {
+            actions.append(actionRow("打开网页", subtitle: "在节点电脑默认浏览器打开 URL", symbol: "safari", color: WMTheme.blue) { [weak self] in
+                self?.promptAction(title: "打开网页", placeholder: "https://example.com", messageType: "browser:open")
+            })
+        }
+        if device.online, c?.media == true {
+            actions.append(actionRow("播放媒体", subtitle: "在节点电脑打开媒体文件或 URL", symbol: "play.rectangle", color: WMTheme.green) { [weak self] in
+                self?.promptAction(title: "播放媒体", placeholder: "媒体文件路径或 https:// URL", messageType: "media:play")
             })
         }
         let actionStack = vstack(actions, spacing: 10)
@@ -85,6 +95,59 @@ final class DeviceDetailViewController: NSViewController {
     }
 
     @objc private func backTapped() { main?.showDevices() }
+
+    private func promptAction(title: String, placeholder: String, messageType: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = "在 \(device.name) 上执行；媒体路径必须在节点允许的目录内。"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 26))
+        field.placeholderString = placeholder
+        alert.accessoryView = field
+        alert.addButton(withTitle: "执行")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        Task { @MainActor in
+            do {
+                let client = try await model.api.openWebSocket(device: device.id, kind: "agent", path: "/ws/agent")
+                var resultText = "已发送"
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    var done = false
+                    func finish(_ message: String) {
+                        if done { return }
+                        done = true
+                        resultText = message
+                        client.close()
+                        continuation.resume()
+                    }
+                    client.onText = { text in
+                        guard let obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
+                        if type == "rpc:result" {
+                            finish((obj["error"] as? String).flatMap { $0.isEmpty ? nil : "失败：\($0)" } ?? "已在节点执行")
+                        }
+                    }
+                    client.onClosed = { _ in finish("连接已关闭") }
+                    client.connect()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        client.sendJSON(["type": messageType, "data": value])
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 6) { finish(resultText) }
+                }
+                let info = NSAlert()
+                info.messageText = title
+                info.informativeText = resultText
+                info.addButton(withTitle: "好")
+                info.runModal()
+            } catch {
+                let info = NSAlert()
+                info.messageText = title
+                info.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                info.addButton(withTitle: "好")
+                info.runModal()
+            }
+        }
+    }
 
     private func infoRow(_ title: String, _ value: String) -> NSView {
         let t = label(title, size: 12, color: WMTheme.muted)
