@@ -22,9 +22,11 @@ final class DeviceDetailViewController: NSViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let c = device.capabilities
-        let back = button("‹ 设备", target: self, action: #selector(backTapped))
+        let back = ClosureButton(title: "‹ 返回") { [weak self] in self?.main?.showDevices() }
+        let headerIcon = IconTile(symbol: "desktopcomputer", color: WMTheme.cyan, size: 44)
         let header = hstack([
             back,
+            headerIcon,
             vstack([label(device.name, size: 24, weight: .bold), label("\(device.os) · \(device.arch) · \(device.version ?? "版本未知")", size: 12, color: WMTheme.muted)], spacing: 3),
             spacer(),
             pill(device.online ? "连接正常" : "离线", color: device.online ? WMTheme.green : WMTheme.muted),
@@ -38,19 +40,19 @@ final class DeviceDetailViewController: NSViewController {
             })
         }
         if device.online, c?.agents == true {
-            actions.append(actionRow("Agent 工作台", subtitle: "Codex / DSH，原生终端会话", symbol: "sparkles", color: .systemPurple) { [weak self] in
+            actions.append(actionRow("Agent 工作台", subtitle: "Codex / DSH，原生终端会话", symbol: "sparkles", color: WMTheme.purple) { [weak self] in
                 guard let self else { return }
                 self.main?.showSession(AgentViewController(model: self.model, device: self.device, main: self.main!))
             })
         }
         if device.online, c?.screenMedia == true {
-            actions.append(actionRow("远程桌面", subtitle: "实时画面与远程输入（原型）", symbol: "display", color: .systemBlue) { [weak self] in
+            actions.append(actionRow("远程桌面", subtitle: "实时画面与远程输入（原型）", symbol: "display", color: WMTheme.blue) { [weak self] in
                 guard let self else { return }
                 self.main?.showSession(ScreenMediaViewController(model: self.model, device: self.device, main: self.main!))
             })
         }
         if device.online, c?.files == true {
-            actions.append(actionRow("文件", subtitle: "浏览节点目录并下载文件", symbol: "folder", color: .systemOrange) { [weak self] in
+            actions.append(actionRow("文件", subtitle: "浏览节点目录并下载文件", symbol: "folder", color: WMTheme.orange) { [weak self] in
                 guard let self else { return }
                 self.main?.showSession(FilesViewController(model: self.model, device: self.device, main: self.main!))
             })
@@ -103,15 +105,11 @@ final class ActionButtonView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = WMTheme.panel.cgColor
-        layer?.cornerRadius = 14
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.07).cgColor
+        layer?.cornerRadius = 15
+        layer?.borderColor = WMTheme.border.cgColor
         layer?.borderWidth = 1
         translatesAutoresizingMaskIntoConstraints = false
-        let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
-        icon.contentTintColor = color
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 22).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        let icon = IconTile(symbol: symbol, color: color, size: 38)
         let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil) ?? NSImage())
         chevron.contentTintColor = WMTheme.muted
         let row = hstack([icon, vstack([label(title, size: 14, weight: .semibold), label(subtitle, size: 11, color: WMTheme.muted)], spacing: 2), spacer(), chevron], spacing: 12)

@@ -23,7 +23,7 @@ final class MainViewController: NSViewController {
         super.viewDidLoad()
         let sidebar = NSView()
         sidebar.wantsLayer = true
-        sidebar.layer?.backgroundColor = WMTheme.panel.cgColor
+        sidebar.layer?.backgroundColor = WMTheme.sidebar.cgColor
         sidebar.translatesAutoresizingMaskIntoConstraints = false
         content.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(sidebar)
@@ -32,7 +32,7 @@ final class MainViewController: NSViewController {
             sidebar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             sidebar.topAnchor.constraint(equalTo: view.topAnchor),
             sidebar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            sidebar.widthAnchor.constraint(equalToConstant: 220),
+            sidebar.widthAnchor.constraint(equalToConstant: 232),
             content.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor),
             content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             content.topAnchor.constraint(equalTo: view.topAnchor),
@@ -41,35 +41,43 @@ final class MainViewController: NSViewController {
             content.heightAnchor.constraint(greaterThanOrEqualToConstant: 780),
         ])
 
-        let brandIcon = NSImageView(image: NSImage(systemSymbolName: "antenna.radiowaves.left.and.right", accessibilityDescription: nil) ?? NSImage())
-        brandIcon.contentTintColor = WMTheme.cyan
-        brandIcon.translatesAutoresizingMaskIntoConstraints = false
-        brandIcon.widthAnchor.constraint(equalToConstant: 24).isActive = true
-        brandIcon.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        let brandRow = hstack([brandIcon, label("WarpMesh", size: 17, weight: .bold)], spacing: 8)
-        brandRow.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+        let brandIcon = IconTile(symbol: "antenna.radiowaves.left.and.right", color: WMTheme.cyan, size: 36)
+        let brandRow = hstack([brandIcon, label("WarpMesh", size: 18, weight: .bold)], spacing: 10)
 
         let devicesBtn = navButton("设备", symbol: "desktopcomputer", action: #selector(showDevices))
         let localBtn = navButton("本机", symbol: "laptopcomputer", action: #selector(showLocal))
         let settingsBtn = navButton("设置", symbol: "gearshape", action: #selector(showSettings))
         navButtons = ["devices": devicesBtn, "local": localBtn, "settings": settingsBtn]
-        let navStack = vstack([devicesBtn, localBtn, settingsBtn], spacing: 4)
+        let navStack = vstack([devicesBtn, localBtn, settingsBtn], spacing: 5)
 
-        let account = label("\(model.username.isEmpty ? "未登录" : model.username)\n\(model.role == "admin" ? "Owner" : "Operator") · \(model.serverHost)", size: 11, color: WMTheme.muted)
-        account.maximumNumberOfLines = 2
-        let accountStack = vstack([account], spacing: 0)
+        let accountCard = CardView(radius: 13)
+        accountCard.layer?.backgroundColor = WMTheme.panel.withAlphaComponent(0.7).cgColor
+        let avatar = AvatarView(text: model.username.isEmpty ? "?" : model.username, size: 32)
+        let accountName = label(model.username.isEmpty ? "未登录" : model.username, size: 12.5, weight: .semibold)
+        let accountMeta = label("\(model.role == "admin" ? "Owner" : "Operator") · \(model.serverHost)", size: 10.5, color: WMTheme.muted)
+        accountMeta.lineBreakMode = .byTruncatingTail
+        accountMeta.maximumNumberOfLines = 1
+        let accountStack = hstack([avatar, vstack([accountName, accountMeta], spacing: 2)], spacing: 9)
+        accountCard.addSubview(accountStack)
+        NSLayoutConstraint.activate([
+            accountStack.leadingAnchor.constraint(equalTo: accountCard.leadingAnchor, constant: 10),
+            accountStack.trailingAnchor.constraint(equalTo: accountCard.trailingAnchor, constant: -10),
+            accountStack.topAnchor.constraint(equalTo: accountCard.topAnchor, constant: 8),
+            accountStack.bottomAnchor.constraint(equalTo: accountCard.bottomAnchor, constant: -8),
+        ])
 
-        let sideStack = vstack([brandRow, navStack], spacing: 18)
+        let sideStack = vstack([brandRow, navStack], spacing: 20)
+        sideStack.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 0)
         sidebar.addSubview(sideStack)
-        sidebar.addSubview(accountStack)
-        accountStack.translatesAutoresizingMaskIntoConstraints = false
+        sidebar.addSubview(accountCard)
+        accountCard.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             sideStack.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
             sideStack.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
-            sideStack.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 18),
-            accountStack.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 16),
-            accountStack.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -16),
-            accountStack.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor, constant: -16),
+            sideStack.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 20),
+            accountCard.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 14),
+            accountCard.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -14),
+            accountCard.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor, constant: -14),
         ])
         showDevices()
         if let target = ProcessInfo.processInfo.environment["WM_OPEN"] {
@@ -121,7 +129,7 @@ final class MainViewController: NSViewController {
         b.layer?.cornerRadius = 9
         b.translatesAutoresizingMaskIntoConstraints = false
         b.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        b.widthAnchor.constraint(equalToConstant: 188).isActive = true
+        b.widthAnchor.constraint(equalToConstant: 196).isActive = true
         return b
     }
 

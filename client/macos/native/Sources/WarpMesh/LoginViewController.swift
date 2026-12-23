@@ -8,6 +8,7 @@ final class LoginViewController: NSViewController {
     private let errorLabel = label("", size: 12, color: WMTheme.red)
     private let spinner = NSProgressIndicator()
     private var loginButton: NSButton!
+    private let gradient = CAGradientLayer()
 
     init(model: AppModel) {
         self.model = model
@@ -21,16 +22,25 @@ final class LoginViewController: NSViewController {
         view.layer?.backgroundColor = WMTheme.background.cgColor
     }
 
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        gradient.frame = view.bounds
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        gradient.colors = [WMTheme.cyan.withAlphaComponent(0.10).cgColor, WMTheme.background.cgColor, WMTheme.background.cgColor]
+        gradient.startPoint = CGPoint(x: 0.1, y: 1.0)
+        gradient.endPoint = CGPoint(x: 0.9, y: 0.0)
+        view.layer?.insertSublayer(gradient, at: 0)
         serverField.stringValue = model.serverURL
         userField.stringValue = model.username
         NotificationCenter.default.addObserver(self, selector: #selector(modelChanged), name: AppModel.changedNotification, object: nil)
 
-        let card = CardView()
+        let card = CardView(radius: 18, shadow: true)
         card.layer?.backgroundColor = WMTheme.panel.cgColor
 
-        let title = label("WarpMesh", size: 26, weight: .bold)
+        let title = label("WarpMesh", size: 28, weight: .bold)
         let subtitle = label("你的设备，一个原生工作台", size: 20, weight: .semibold)
         let desc = label("登录后管理节点，直接打开终端、Agent、文件与远程桌面。", size: 12, color: WMTheme.muted)
 
@@ -38,6 +48,8 @@ final class LoginViewController: NSViewController {
         errorLabel.isHidden = true
 
         loginButton = button("进入工作台", target: self, action: #selector(loginTapped), primary: true)
+        loginButton.bezelColor = WMTheme.cyan
+        loginButton.contentTintColor = NSColor.black.withAlphaComponent(0.88)
         loginButton.translatesAutoresizingMaskIntoConstraints = false
         loginButton.heightAnchor.constraint(equalToConstant: 34).isActive = true
         loginButton.widthAnchor.constraint(equalToConstant: 360).isActive = true
@@ -76,9 +88,14 @@ final class LoginViewController: NSViewController {
     }
 
     private func fieldBlock(_ title: String, icon: String, control: NSTextField) -> NSView {
-        let l = label("\(icon)  \(title)", size: 12, weight: .semibold, color: WMTheme.muted)
+        let iv = NSImageView(image: NSImage(systemSymbolName: icon, accessibilityDescription: nil) ?? NSImage())
+        iv.contentTintColor = WMTheme.muted
+        iv.translatesAutoresizingMaskIntoConstraints = false
+        iv.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        iv.heightAnchor.constraint(equalToConstant: 14).isActive = true
+        let header = hstack([iv, label(title, size: 12, weight: .semibold, color: WMTheme.muted)], spacing: 6)
         control.translatesAutoresizingMaskIntoConstraints = false
-        return vstack([l, control], spacing: 5)
+        return vstack([header, control], spacing: 6)
     }
 
     @objc private func modelChanged() {

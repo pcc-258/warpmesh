@@ -48,7 +48,7 @@ final class DevicesViewController: NSViewController {
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
         let refreshBtn = iconButton("arrow.clockwise", target: self, action: #selector(refreshTapped))
-        let addBtn = button("＋ 添加设备", target: self, action: #selector(addTapped), primary: true)
+        let addBtn = primaryButton("＋  添加设备", target: self, action: #selector(addTapped))
         let header = hstack([titleStack, spacer(), spinner, refreshBtn, addBtn], spacing: 8)
 
         errorLabel.maximumNumberOfLines = 2
@@ -68,6 +68,7 @@ final class DevicesViewController: NSViewController {
             contentStack.topAnchor.constraint(equalTo: backgroundDoc.topAnchor, constant: 22),
             contentStack.bottomAnchor.constraint(equalTo: backgroundDoc.bottomAnchor, constant: -30),
             backgroundDoc.widthAnchor.constraint(equalTo: view.widthAnchor),
+            backgroundDoc.heightAnchor.constraint(greaterThanOrEqualTo: view.heightAnchor),
         ])
         if let a = countOnline.superview, let b = countTotal.superview, let c = countAgents.superview {
             a.widthAnchor.constraint(equalTo: b.widthAnchor).isActive = true
@@ -77,19 +78,16 @@ final class DevicesViewController: NSViewController {
     }
 
     private func summary(_ title: String, valueLabel: NSTextField, icon: String) -> NSView {
-        let card = CardView()
-        let iconView = NSImageView(image: NSImage(systemSymbolName: icon, accessibilityDescription: nil) ?? NSImage())
-        iconView.contentTintColor = WMTheme.cyan
-        iconView.translatesAutoresizingMaskIntoConstraints = false
-        iconView.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        iconView.heightAnchor.constraint(equalToConstant: 18).isActive = true
-        let stack = hstack([iconView, vstack([label(title, size: 11, color: WMTheme.muted), valueLabel], spacing: 2)], spacing: 10)
+        let card = CardView(radius: 15)
+        let iconView = IconTile(symbol: icon, color: WMTheme.cyan, size: 38)
+        valueLabel.font = NSFont.systemFont(ofSize: 21, weight: .bold)
+        let stack = hstack([iconView, vstack([label(title, size: 11, weight: .medium, color: WMTheme.muted), valueLabel], spacing: 1)], spacing: 11)
         card.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 14),
             stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -14),
-            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 12),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 13),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -13),
         ])
         return card
     }
@@ -168,8 +166,8 @@ final class DeviceCardButton: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = WMTheme.panel.cgColor
-        layer?.cornerRadius = 15
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.07).cgColor
+        layer?.cornerRadius = 16
+        layer?.borderColor = WMTheme.border.cgColor
         layer?.borderWidth = 1
         translatesAutoresizingMaskIntoConstraints = false
         build()
@@ -179,13 +177,12 @@ final class DeviceCardButton: NSView {
     @objc private func clicked() { action?() }
 
     private func build() {
-        let icon = NSImageView(image: NSImage(systemSymbolName: device.os.lowercased().contains("darwin") ? "laptopcomputer" : "server.rack", accessibilityDescription: nil) ?? NSImage())
-        icon.contentTintColor = WMTheme.cyan
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 24).isActive = true
-
-        let nameRow = hstack([label(device.name, size: 15, weight: .semibold), pill(device.online ? "在线" : "离线", color: device.online ? WMTheme.green : WMTheme.muted)], spacing: 8)
+        let icon = IconTile(symbol: device.os.lowercased().contains("darwin") ? "laptopcomputer" : "server.rack", color: device.online ? WMTheme.cyan : WMTheme.muted, size: 42)
+        let titleLabel = label(device.name, size: 15, weight: .semibold)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let nameRow = hstack([titleLabel, pill(device.online ? "在线" : "离线", color: device.online ? WMTheme.green : WMTheme.muted)], spacing: 8)
         let osName: String = {
             switch device.os.lowercased() {
             case "darwin": return "macOS"
@@ -203,6 +200,8 @@ final class DeviceCardButton: NSView {
         }()
         let version = (device.version ?? "").nilIfEmpty.map { $0.hasPrefix("v") ? $0 : "v\($0)" } ?? "版本未知"
         let info = label("\(osName) · \(archName) · \(version)", size: 11, color: WMTheme.muted)
+        info.lineBreakMode = .byTruncatingTail
+        info.maximumNumberOfLines = 1
         var capViews: [NSView] = []
         if let c = device.capabilities {
             if c.terminal { capViews.append(pill("终端", color: WMTheme.cyan)) }
@@ -214,8 +213,8 @@ final class DeviceCardButton: NSView {
         let capsRow = hstack(capViews, spacing: 6)
         let center = vstack([nameRow, info, capsRow], spacing: 5)
         let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil) ?? NSImage())
-        chevron.contentTintColor = WMTheme.muted
-        let row = hstack([icon, center, spacer(), chevron], spacing: 12)
+        chevron.contentTintColor = WMTheme.muted.withAlphaComponent(0.7)
+        let row = hstack([icon, center, spacer(), chevron], spacing: 13)
         addSubview(row)
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),

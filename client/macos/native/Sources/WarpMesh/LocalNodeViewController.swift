@@ -44,8 +44,9 @@ final class LocalNodeViewController: NSViewController {
         startBtn = button("启动本机节点", target: self, action: #selector(startTapped), primary: true)
         stopBtn = button("停止本机节点", target: self, action: #selector(stopTapped))
         let reregisterBtn = button("重新注册", target: self, action: #selector(reregisterTapped))
+        let statusIcon = IconTile(symbol: "laptopcomputer", color: WMTheme.cyan, size: 42)
         let statusStack = vstack([
-            hstack([label("这台 Mac", size: 15, weight: .semibold), spacer(), statusPill], spacing: 8),
+            hstack([statusIcon, vstack([label("这台 Mac", size: 15, weight: .semibold), label("本机节点", size: 11, color: WMTheme.muted)], spacing: 2), spacer(), statusPill], spacing: 10),
             statusLabel,
             deviceIDLabel,
             label("服务器  \(manager.server)    ·    名称  \(manager.name)", size: 11, color: WMTheme.muted),
@@ -59,7 +60,7 @@ final class LocalNodeViewController: NSViewController {
             statusStack.trailingAnchor.constraint(equalTo: statusCard.trailingAnchor, constant: -16),
             statusStack.topAnchor.constraint(equalTo: statusCard.topAnchor, constant: 14),
             statusStack.bottomAnchor.constraint(equalTo: statusCard.bottomAnchor, constant: -14),
-            statusCard.widthAnchor.constraint(equalToConstant: 580),
+            statusCard.widthAnchor.constraint(equalToConstant: 620),
         ])
 
         let card = CardView()
@@ -78,7 +79,7 @@ final class LocalNodeViewController: NSViewController {
             formStack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
             formStack.topAnchor.constraint(equalTo: card.topAnchor, constant: 14),
             formStack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14),
-            card.widthAnchor.constraint(equalToConstant: 580),
+            card.widthAnchor.constraint(equalToConstant: 620),
             serverField.widthAnchor.constraint(equalTo: formStack.widthAnchor),
             codeField.widthAnchor.constraint(equalTo: formStack.widthAnchor),
             nameField.widthAnchor.constraint(equalTo: formStack.widthAnchor),
@@ -104,7 +105,7 @@ final class LocalNodeViewController: NSViewController {
         logScroll.hasVerticalScroller = true
         logScroll.translatesAutoresizingMaskIntoConstraints = false
         logScroll.heightAnchor.constraint(equalToConstant: 190).isActive = true
-        logScroll.widthAnchor.constraint(equalToConstant: 580).isActive = true
+        logScroll.widthAnchor.constraint(equalToConstant: 620).isActive = true
 
         let stack = vstack([header, statusCard, formBox, label("节点日志", size: 12, weight: .semibold, color: WMTheme.muted), logScroll], spacing: 14)
         view.addSubview(stack)

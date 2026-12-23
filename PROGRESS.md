@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-21 19:58 CST
+> **最后更新：** 2026-12-23 17:03 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `d16df16`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `79dd2ee`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,16 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 17:02 原生客户端视觉重做
+
+- 重新定义深色主题色板：更深背景、卡片层次、边框、青色主色与多色功能图标。
+- 侧栏重做：品牌图标块、选中项背景高亮、底部账户卡片（头像 + 角色/服务器）。
+- 设备页：修复滚动视图内容垂直居中导致顶部大空白；三张汇总卡片使用彩色图标块并等宽；设备卡片两列网格、图标块、在线优先。
+- 登录页：青色渐变背景、阴影卡片、字段真实 SF Symbol 图标、全宽主按钮。
+- 设备详情/本机/设置：统一图标块、卡片圆角、宽度与按钮风格。
+- 已完成截图验证：登录页与设备主页；应用已安装到 `/Users/chencheng.peng/Applications/WarpMesh.app`。
+- 已 commit/push 到 main 与 feat/workbench。
 
 ### 2026-12-21 19:58 原生客户端界面优化
 

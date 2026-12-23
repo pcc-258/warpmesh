@@ -1,15 +1,20 @@
 import AppKit
 
 enum WMTheme {
-    static let background = NSColor(red: 0.055, green: 0.07, blue: 0.095, alpha: 1)
-    static let panel = NSColor(red: 0.085, green: 0.105, blue: 0.135, alpha: 1)
-    static let panelAlt = NSColor(red: 0.11, green: 0.135, blue: 0.17, alpha: 1)
-    static let text = NSColor(red: 0.9, green: 0.93, blue: 0.96, alpha: 1)
-    static let muted = NSColor(red: 0.58, green: 0.64, blue: 0.72, alpha: 1)
-    static let cyan = NSColor(red: 0.2, green: 0.82, blue: 0.82, alpha: 1)
+    static let background = NSColor(red: 0.043, green: 0.059, blue: 0.086, alpha: 1)
+    static let sidebar = NSColor(red: 0.055, green: 0.075, blue: 0.11, alpha: 1)
+    static let panel = NSColor(red: 0.075, green: 0.10, blue: 0.14, alpha: 1)
+    static let panelAlt = NSColor(red: 0.10, green: 0.135, blue: 0.19, alpha: 1)
+    static let border = NSColor.white.withAlphaComponent(0.075)
+    static let text = NSColor(red: 0.91, green: 0.94, blue: 0.98, alpha: 1)
+    static let muted = NSColor(red: 0.58, green: 0.65, blue: 0.74, alpha: 1)
+    static let cyan = NSColor(red: 0.25, green: 0.84, blue: 0.80, alpha: 1)
     static let green = NSColor(red: 0.25, green: 0.82, blue: 0.48, alpha: 1)
-    static let red = NSColor(red: 0.95, green: 0.4, blue: 0.4, alpha: 1)
-    static let yellow = NSColor(red: 0.96, green: 0.68, blue: 0.3, alpha: 1)
+    static let purple = NSColor(red: 0.68, green: 0.52, blue: 0.98, alpha: 1)
+    static let blue = NSColor(red: 0.36, green: 0.60, blue: 0.98, alpha: 1)
+    static let orange = NSColor(red: 0.98, green: 0.68, blue: 0.30, alpha: 1)
+    static let red = NSColor(red: 0.95, green: 0.40, blue: 0.40, alpha: 1)
+    static let yellow = NSColor(red: 0.96, green: 0.68, blue: 0.30, alpha: 1)
 }
 
 func label(_ text: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, color: NSColor = WMTheme.text, mono: Bool = false) -> NSTextField {
@@ -70,16 +75,85 @@ func pill(_ text: String, color: NSColor) -> NSView {
 }
 
 class CardView: NSView {
-    init() {
+    init(radius: CGFloat = 16, shadow: Bool = false) {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = WMTheme.panel.cgColor
-        layer?.cornerRadius = 15
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.07).cgColor
+        layer?.cornerRadius = radius
+        layer?.borderColor = WMTheme.border.cgColor
         layer?.borderWidth = 1
+        if shadow {
+            layer?.shadowColor = NSColor.black.cgColor
+            layer?.shadowOpacity = 0.22
+            layer?.shadowRadius = 14
+            layer?.shadowOffset = CGSize(width: 0, height: -4)
+        }
         translatesAutoresizingMaskIntoConstraints = false
     }
     required init?(coder: NSCoder) { fatalError() }
+}
+
+final class IconTile: NSView {
+    init(symbol: String, color: NSColor = WMTheme.cyan, size: CGFloat = 40) {
+        super.init(frame: NSRect(x: 0, y: 0, width: size, height: size))
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(equalToConstant: size).isActive = true
+        heightAnchor.constraint(equalToConstant: size).isActive = true
+        wantsLayer = true
+        layer?.cornerRadius = size * 0.27
+        layer?.backgroundColor = color.withAlphaComponent(0.14).cgColor
+        layer?.borderColor = color.withAlphaComponent(0.20).cgColor
+        layer?.borderWidth = 1
+        let iv = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
+        iv.contentTintColor = color
+        iv.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(iv)
+        NSLayoutConstraint.activate([
+            iv.centerXAnchor.constraint(equalTo: centerXAnchor),
+            iv.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iv.widthAnchor.constraint(equalToConstant: size * 0.48),
+            iv.heightAnchor.constraint(equalToConstant: size * 0.48),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+final class AvatarView: NSView {
+    init(text: String, size: CGFloat = 34) {
+        super.init(frame: NSRect(x: 0, y: 0, width: size, height: size))
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(equalToConstant: size).isActive = true
+        heightAnchor.constraint(equalToConstant: size).isActive = true
+        wantsLayer = true
+        layer?.cornerRadius = size / 2
+        layer?.backgroundColor = WMTheme.cyan.withAlphaComponent(0.16).cgColor
+        layer?.borderColor = WMTheme.cyan.withAlphaComponent(0.28).cgColor
+        layer?.borderWidth = 1
+        let l = label(String(text.prefix(1)).uppercased(), size: size * 0.36, weight: .bold, color: WMTheme.cyan)
+        l.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(l)
+        NSLayoutConstraint.activate([
+            l.centerXAnchor.constraint(equalTo: centerXAnchor),
+            l.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+func primaryButton(_ title: String, target: AnyObject?, action: Selector) -> NSButton {
+    let b = NSButton(title: title, target: target, action: action)
+    b.isBordered = false
+    b.wantsLayer = true
+    b.layer?.backgroundColor = WMTheme.cyan.cgColor
+    b.layer?.cornerRadius = 9
+    b.attributedTitle = NSAttributedString(string: title, attributes: [
+        .foregroundColor: NSColor(red: 0.02, green: 0.09, blue: 0.10, alpha: 1),
+        .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+    ])
+    b.translatesAutoresizingMaskIntoConstraints = false
+    b.heightAnchor.constraint(equalToConstant: 34).isActive = true
+    b.widthAnchor.constraint(greaterThanOrEqualToConstant: 112).isActive = true
+    return b
 }
 
 func vstack(_ views: [NSView], spacing: CGFloat = 10, alignment: NSLayoutConstraint.Attribute = .leading) -> NSStackView {
