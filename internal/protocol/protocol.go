@@ -21,6 +21,8 @@ type DeviceCapabilities struct {
 	RunAs           string `json:"runAs,omitempty"`
 	Home            string `json:"home,omitempty"`
 	Privileged      bool   `json:"privileged,omitempty"`
+	DeviceKey       string `json:"deviceKey,omitempty"`
+	Fingerprint     string `json:"fingerprint,omitempty"`
 }
 
 // AgentInfo describes one agent adapter exposed by a node.

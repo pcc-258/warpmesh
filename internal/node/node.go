@@ -221,6 +221,7 @@ func (f *forwardConn) writeLoop() {
 
 // Node maintains one control connection to the relay server.
 type Node struct {
+	identity          DeviceIdentity
 	cfg               Config
 	uiToken           string
 	startedAt         time.Time
@@ -308,7 +309,9 @@ func New(cfg Config) (*Node, error) {
 		}
 		cfg.UIToken = token
 	}
+	identity, _ := loadOrCreateDeviceIdentity(cfg.DataDir)
 	a := &Node{
+		identity:          identity,
 		cfg:               cfg,
 		uiToken:           cfg.UIToken,
 		startedAt:         time.Now(),

@@ -14,6 +14,8 @@ struct DeviceCapabilities: Decodable, Hashable {
     let runAs: String?
     let home: String?
     let privileged: Bool
+    let deviceKey: String?
+    let fingerprint: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -30,12 +32,14 @@ struct DeviceCapabilities: Decodable, Hashable {
         runAs = try c.decodeIfPresent(String.self, forKey: .runAs)
         home = try c.decodeIfPresent(String.self, forKey: .home)
         privileged = try c.decodeIfPresent(Bool.self, forKey: .privileged) ?? false
+        deviceKey = try c.decodeIfPresent(String.self, forKey: .deviceKey)
+        fingerprint = try c.decodeIfPresent(String.self, forKey: .fingerprint)
     }
 
     enum CodingKeys: String, CodingKey {
         case terminal, files, desktop, agents, screenMedia, browser, media
         case desktopHint, agentsHint, screenMediaHint
-        case runAs, home, privileged
+        case runAs, home, privileged, deviceKey, fingerprint
     }
 }
 

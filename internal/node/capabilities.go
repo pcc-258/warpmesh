@@ -15,6 +15,8 @@ func (a *Node) capabilities() *protocol.DeviceCapabilities {
 		RunAs:           runAs,
 		Home:            home,
 		Privileged:      privileged,
+		DeviceKey:       a.identity.PublicKey,
+		Fingerprint:     a.identity.Fingerprint,
 		Terminal:        true,
 		Files:           true,
 		Agents:          len(a.cfg.Agents) > 0,

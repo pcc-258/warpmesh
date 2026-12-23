@@ -35,17 +35,18 @@ func runTerminalCLI(args []string) {
 		os.Exit(2)
 	}
 	wss := webWSSURL(*server, "/ws/terminal", map[string]string{
-		"token":  *token,
 		"device": *device,
 		"cols":   strconv.Itoa(*cols),
 		"rows":   strconv.Itoa(*rows),
 	})
+	header := http.Header{}
+	header.Set("Authorization", "Bearer "+*token)
 
 	dialer := websocket.DefaultDialer
 	if *insecure {
 		dialer.TLSClientConfig = insecureTLSConfig()
 	}
-	ws, _, err := dialer.Dial(wss, nil)
+	ws, _, err := dialer.Dial(wss, header)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "connect terminal: %v\n", err)
 		os.Exit(1)
