@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 17:03 CST
+> **最后更新：** 2026-12-23 17:54 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `79dd2ee`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** `80aa8da`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -75,6 +75,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 17:53 统一品牌图标（Mac / Flutter macOS / Android / Web / Windows）
+
+- 制作 WarpMesh 品牌图标：深蓝到青色渐变圆角底、网格经纬线、外环与发光 W 形节点网络。
+- 原生 macOS App 图标已写入 `Contents/Resources/AppIcon.icns` 与 Info.plist `CFBundleIconFile=AppIcon`；Dock 与 Finder 使用统一图标。
+- Flutter 客户端全部平台图标替换为同一图标：macOS AppIcon 全尺寸、Android mipmap 5 档、Web favicon/Icon/maskable、Windows app_icon.ico；解决 Mac 与手机 App 图标不一致。
+- Flutter Web 已重新构建并部署到 VPS（备份 `deploy-icons-20261223-175351`），`/icons/Icon-512.png` 返回 200。
+- 图标源文件保存在 `client/macos/native/Resources/AppIcon-1024.png` 与 `AppIcon.icns`。
 
 ### 2026-12-23 17:02 原生客户端视觉重做
 
