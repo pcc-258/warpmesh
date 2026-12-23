@@ -1,16 +1,20 @@
 package node
 
 import (
+	"bufio"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pion/webrtc/v4"
@@ -33,11 +37,13 @@ func (a *Node) handleScreenMediaStart(msg protocol.Message) error {
 	if runtime.GOOS != "darwin" {
 		return a.sendScreenMediaError(msg.SessionID, "built-in screen capture is currently implemented for macOS only")
 	}
-	if _, err := exec.LookPath("screencapture"); err != nil {
-		return a.sendScreenMediaError(msg.SessionID, "macOS screencapture is unavailable")
-	}
-	if _, err := exec.LookPath("sips"); err != nil {
-		return a.sendScreenMediaError(msg.SessionID, "macOS sips is unavailable")
+	if !a.usesCaptureHelper() {
+		if _, err := exec.LookPath("screencapture"); err != nil {
+			return a.sendScreenMediaError(msg.SessionID, "macOS screencapture is unavailable")
+		}
+		if _, err := exec.LookPath("sips"); err != nil {
+			return a.sendScreenMediaError(msg.SessionID, "macOS sips is unavailable")
+		}
 	}
 	a.stopMediaStream(msg.SessionID)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -46,19 +52,134 @@ func (a *Node) handleScreenMediaStart(msg protocol.Message) error {
 	a.mu.Unlock()
 	maxFPS := msg.MaxFPS
 	if maxFPS <= 0 {
-		maxFPS = 1
+		maxFPS = 24
 	}
-	if maxFPS > 5 {
-		maxFPS = 5
+	if maxFPS > 60 {
+		maxFPS = 60
 	}
 	maxDim := msg.Width
 	if maxDim <= 0 {
 		maxDim = 1440
 	}
-	safeGo("screen capture", func() {
-		a.captureScreenLoop(ctx, msg.SessionID, maxFPS, maxDim)
-	})
+	if maxDim > 3840 {
+		maxDim = 3840
+	}
+	if a.usesCaptureHelper() {
+		safeGo("screen capture helper", func() {
+			a.captureWithHelper(ctx, msg.SessionID, maxFPS, maxDim)
+		})
+	} else {
+		safeGo("screen capture", func() {
+			a.captureScreenLoop(ctx, msg.SessionID, maxFPS, maxDim)
+		})
+	}
 	return nil
+}
+
+func (a *Node) usesCaptureHelper() bool {
+	if runtime.GOOS != "darwin" || a.cfg.CaptureHelper == "" || a.cfg.CaptureHelper == "builtin" {
+		return false
+	}
+	info, err := os.Stat(a.cfg.CaptureHelper)
+	return err == nil && !info.IsDir() && info.Mode()&0o111 != 0
+}
+
+// captureWithHelper reads length-prefixed JPEG frames from the native
+// ScreenCaptureKit helper and adapts JPEG quality to the relay write latency.
+func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, maxDim int) {
+	helper := a.cfg.CaptureHelper
+	quality := 0.72
+	scale := 1.0
+	cmd := exec.CommandContext(ctx, helper,
+		"--fps", strconv.Itoa(maxFPS),
+		"--width", strconv.Itoa(maxDim),
+		"--quality", fmt.Sprintf("%.2f", quality),
+		"--scale", fmt.Sprintf("%.2f", scale),
+	)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		_ = a.sendScreenMediaError(sessionID, "capture helper stdout: "+err.Error())
+		return
+	}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		_ = a.sendScreenMediaError(sessionID, "capture helper stdin: "+err.Error())
+		return
+	}
+	stderr, _ := cmd.StderrPipe()
+	if err := cmd.Start(); err != nil {
+		_ = a.sendScreenMediaError(sessionID, "capture helper start: "+err.Error())
+		return
+	}
+	defer func() {
+		_ = stdin.Close()
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+		_, _ = io.Copy(io.Discard, stdout)
+		_ = cmd.Wait()
+	}()
+	if stderr != nil {
+		go func() {
+			scanner := bufio.NewScanner(stderr)
+			for scanner.Scan() {
+				line := strings.TrimSpace(scanner.Text())
+				if line != "" {
+					log.Printf("[screen-media] %s", line)
+				}
+			}
+		}()
+	}
+	reader := bufio.NewReaderSize(stdout, 2<<20)
+	interval := time.Second / time.Duration(maxFPS)
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		var length uint32
+		if err := binary.Read(reader, binary.BigEndian, &length); err != nil {
+			if ctx.Err() == nil {
+				_ = a.sendScreenMediaError(sessionID, "capture helper stopped: "+err.Error())
+			}
+			return
+		}
+		if length == 0 || length > 8<<20 {
+			_ = a.sendScreenMediaError(sessionID, "capture helper returned invalid frame size")
+			return
+		}
+		frame := make([]byte, int(length))
+		if _, err := io.ReadFull(reader, frame); err != nil {
+			if ctx.Err() == nil {
+				_ = a.sendScreenMediaError(sessionID, "capture helper frame read: "+err.Error())
+			}
+			return
+		}
+		started := time.Now()
+		if err := a.send(protocol.Message{
+			Type:      protocol.TypeScreenMediaFrame,
+			SessionID: sessionID,
+			Data:      protocol.EncodeData(frame),
+		}); err != nil {
+			return
+		}
+		sendDelay := time.Since(started)
+		next := quality
+		if sendDelay > interval*12/10 {
+			next = quality - 0.08
+		} else if sendDelay < interval*5/10 {
+			next = quality + 0.04
+		}
+		if next < 0.35 {
+			next = 0.35
+		}
+		if next > 0.88 {
+			next = 0.88
+		}
+		if next != quality {
+			quality = next
+			_, _ = fmt.Fprintf(stdin, "quality %.2f\n", quality)
+		}
+	}
 }
 
 func (a *Node) stopMediaStream(sessionID string) {

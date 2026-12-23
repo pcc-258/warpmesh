@@ -6,7 +6,7 @@ enum AppPreferences {
     static var screenFps: Int {
         get {
             let value = defaults.integer(forKey: "wm.screenFps")
-            return value == 0 ? 1 : min(max(value, 1), 5)
+            return value == 0 ? 24 : min(max(value, 1), 30)
         }
         set { defaults.set(newValue, forKey: "wm.screenFps") }
     }

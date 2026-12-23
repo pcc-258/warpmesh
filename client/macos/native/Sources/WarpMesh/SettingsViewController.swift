@@ -97,16 +97,18 @@ final class SettingsViewController: NSViewController {
 
         // Remote desktop
         fpsPopup = NSPopUpButton()
-        fpsPopup.addItems(withTitles: ["1 fps", "2 fps", "3 fps", "5 fps"])
-        fpsPopup.selectItem(at: max(0, min(3, AppPreferences.screenFps == 5 ? 3 : AppPreferences.screenFps - 1)))
+        let fpsValues = [1, 5, 15, 24, 30]
+        fpsPopup.addItems(withTitles: fpsValues.map { "\($0) fps" })
+        fpsPopup.selectItem(at: fpsValues.firstIndex(of: AppPreferences.screenFps) ?? 3)
         fpsPopup.target = self; fpsPopup.action = #selector(fpsChanged(_:))
         widthPopup = NSPopUpButton()
-        widthPopup.addItems(withTitles: ["1280 px", "1440 px", "1920 px"])
-        widthPopup.selectItem(at: AppPreferences.screenMaxWidth == 1280 ? 0 : (AppPreferences.screenMaxWidth == 1920 ? 2 : 1))
+        widthPopup.addItems(withTitles: ["1280 px", "1440 px", "1920 px", "2560 px"])
+        let widthValues = [1280, 1440, 1920, 2560]
+        widthPopup.selectItem(at: widthValues.firstIndex(of: AppPreferences.screenMaxWidth) ?? 1)
         widthPopup.target = self; widthPopup.action = #selector(widthChanged(_:))
         let remoteCard = card("远程桌面", [
-            settingRow("采集帧率", "当前为 JPEG 原型；帧率越高越流畅，默认 1 fps", fpsPopup),
-            settingRow("画面长边", "主屏 JPEG 缩放长边，默认 1440 px", widthPopup),
+            settingRow("采集帧率", "ScreenCaptureKit 30 fps；默认 24 fps，1 fps 最低档", fpsPopup),
+            settingRow("画面长边", "主屏 JPEG 缩放长边，默认 1440 px；最高 2560 px", widthPopup),
             label("远程桌面输入需要 macOS 辅助功能权限；屏幕采集需要屏幕录制权限。", size: 11, color: WMTheme.muted),
         ])
 
@@ -210,13 +212,13 @@ final class SettingsViewController: NSViewController {
     }
 
     @objc private func fpsChanged(_ sender: NSPopUpButton) {
-        let values = [1, 2, 3, 5]
-        AppPreferences.screenFps = values[max(0, min(3, sender.indexOfSelectedItem))]
+        let values = [1, 5, 15, 24, 30]
+        AppPreferences.screenFps = values[max(0, min(4, sender.indexOfSelectedItem))]
     }
 
     @objc private func widthChanged(_ sender: NSPopUpButton) {
-        let values = [1280, 1440, 1920]
-        AppPreferences.screenMaxWidth = values[max(0, min(2, sender.indexOfSelectedItem))]
+        let values = [1280, 1440, 1920, 2560]
+        AppPreferences.screenMaxWidth = values[max(0, min(3, sender.indexOfSelectedItem))]
     }
 
     @objc private func fontChanged(_ sender: NSPopUpButton) {

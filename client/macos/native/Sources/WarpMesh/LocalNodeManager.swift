@@ -15,12 +15,17 @@ final class LocalNodeManager {
 
     var autoStartEnabled: Bool { fm.fileExists(atPath: launchAgentURL.path) }
 
+    var captureHelperPath: String {
+        let p = home.appendingPathComponent(".local/bin/warpmesh-capture").path
+        return fm.isExecutableFile(atPath: p) ? p : "builtin"
+    }
+
     var nodeArguments: [String] {
         let agents = "[{\"id\":\"codex\",\"name\":\"Codex\",\"kind\":\"pty\",\"command\":[\"/opt/homebrew/bin/codex\"]},{\"id\":\"dsh\",\"name\":\"DSH\",\"kind\":\"pty\",\"command\":[\"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh\"]}]"
         return [
             "-server=\(server)", "-data-dir=\(dataDir.path)", "-name=\(name)", "-shell=/bin/zsh",
             "-allow-paths=\(home.path),/tmp", "-ui-port=0", "-auto-vnc=false",
-            "-screen-media=true", "-capture-helper=builtin", "-input-helper=\(inputHelper.path)", "-agents=\(agents)",
+            "-screen-media=true", "-capture-helper=\(captureHelperPath)", "-input-helper=\(inputHelper.path)", "-agents=\(agents)",
         ]
     }
 
