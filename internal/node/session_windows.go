@@ -51,6 +51,11 @@ func startProcessSession(write func(protocol.Message) error, sessionID string, s
 		conpty.ConPtyDimensions(cols, rows),
 		conpty.ConPtyEnv(env),
 	}
+	if spec.Cwd == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			spec.Cwd = home
+		}
+	}
 	if spec.Cwd != "" {
 		opts = append(opts, conpty.ConPtyWorkDir(spec.Cwd))
 	}

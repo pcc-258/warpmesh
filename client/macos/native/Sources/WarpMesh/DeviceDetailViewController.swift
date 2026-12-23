@@ -74,6 +74,9 @@ final class DeviceDetailViewController: NSViewController {
             infoRow("设备 ID", device.id),
             infoRow("主机名", device.hostname ?? device.name),
             infoRow("服务器", model.serverURL),
+            infoRow("运行用户", c?.runAs ?? "未知"),
+            infoRow("用户目录", c?.home ?? "未知"),
+            infoRow("权限边界", c?.privileged == true ? "管理员/root（继承该账户权限）" : "当前登录用户（继承该账户权限）"),
             infoRow("桌面提示", c?.screenMediaHint ?? c?.desktopHint ?? "无"),
         ], spacing: 7)
         info.addSubview(infoStack)

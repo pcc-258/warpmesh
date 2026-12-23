@@ -10,7 +10,11 @@ import (
 )
 
 func (a *Node) capabilities() *protocol.DeviceCapabilities {
+	runAs, home, privileged := currentUserContext()
 	c := &protocol.DeviceCapabilities{
+		RunAs:           runAs,
+		Home:            home,
+		Privileged:      privileged,
 		Terminal:        true,
 		Files:           true,
 		Agents:          len(a.cfg.Agents) > 0,

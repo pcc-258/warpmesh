@@ -287,7 +287,12 @@ func New(cfg Config) (*Node, error) {
 	}
 	if len(cfg.AllowPaths) == 0 {
 		if home, err := os.UserHomeDir(); err == nil {
+			// Default scope is the OS account's home plus its temp directory;
+			// the OS user's own permissions remain the hard boundary.
 			cfg.AllowPaths = []string{home}
+			if temp := strings.TrimSpace(os.TempDir()); temp != "" && temp != home {
+				cfg.AllowPaths = append(cfg.AllowPaths, temp)
+			}
 		}
 	}
 	if len(cfg.Agents) == 0 {

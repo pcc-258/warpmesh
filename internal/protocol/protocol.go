@@ -18,6 +18,9 @@ type DeviceCapabilities struct {
 	ScreenMediaHint string `json:"screenMediaHint,omitempty"`
 	Browser         bool   `json:"browser,omitempty"`
 	Media           bool   `json:"media,omitempty"`
+	RunAs           string `json:"runAs,omitempty"`
+	Home            string `json:"home,omitempty"`
+	Privileged      bool   `json:"privileged,omitempty"`
 }
 
 // AgentInfo describes one agent adapter exposed by a node.

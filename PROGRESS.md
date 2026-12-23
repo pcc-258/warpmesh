@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 19:12 CST
+> **最后更新：** 2026-12-23 19:15 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 19:15 节点注册继承 OS 用户上下文
+
+- Node 启动时读取当前 OS 账户（`user.Current()`/`os.UserHomeDir()`）：终端、Agent、文件、媒体操作全部以该账户身份运行，继承其文件/进程权限；不做提权、不切换账户。
+- 默认允许目录改为当前用户 home + 系统临时目录；终端与 Agent 工作目录默认当前用户 home；Shell 取 `$SHELL`（Windows 取 `%COMSPEC%`/cmd.exe）。
+- 设备能力上报新增 `runAs`、`home`、`privileged`（root/管理员标记）；设备详情页显示运行用户、用户目录和权限边界。
+- Windows 端不主动提权；Linux/macOS 以 `geteuid()==0` 标记 privileged，供 UI 提醒。
+- Node 已重新编译并重启 Mac 节点；原生 App 已更新并安装。
 
 ### 2026-12-23 19:04 远程桌面自适应模式：高清优先 / 流畅优先
 

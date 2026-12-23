@@ -40,6 +40,12 @@ func startProcessSession(write func(protocol.Message) error, sessionID string, s
 		return nil, errEmptyCommand
 	}
 	cmd := exec.Command(spec.Argv[0], spec.Argv[1:]...)
+	if spec.Cwd == "" {
+		// Inherit the launching OS user's home as the starting directory.
+		if home, err := os.UserHomeDir(); err == nil {
+			spec.Cwd = home
+		}
+	}
 	if spec.Cwd != "" {
 		cmd.Dir = spec.Cwd
 	}
