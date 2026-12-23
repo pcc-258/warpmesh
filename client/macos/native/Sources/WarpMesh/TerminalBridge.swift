@@ -9,7 +9,7 @@ final class TerminalBridge: NSObject, TerminalViewDelegate {
     var onTitle: ((String) -> Void)?
 
     override init() {
-        let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        let font = NSFont.monospacedSystemFont(ofSize: CGFloat(AppPreferences.terminalFontSize), weight: .regular)
         terminalView = SwiftTerm.TerminalView(frame: .zero, font: font)
         super.init()
         terminalView.terminalDelegate = self

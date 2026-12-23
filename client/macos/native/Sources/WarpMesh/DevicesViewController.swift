@@ -113,7 +113,8 @@ final class DevicesViewController: NSViewController {
             empty.widthAnchor.constraint(equalTo: listStack.widthAnchor).isActive = true
             return
         }
-        let sorted = model.devices.sorted { a, b in
+        let visibleDevices = AppPreferences.showOfflineDevices ? model.devices : model.devices.filter { $0.online }
+        let sorted = visibleDevices.sorted { a, b in
             if a.online != b.online { return a.online && !b.online }
             return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
         }

@@ -11,6 +11,47 @@ final class LocalNodeManager {
     var pidFile: URL { dataDir.appendingPathComponent("node.pid") }
     var configFile: URL { dataDir.appendingPathComponent("host-config.json") }
     var inputHelper: URL { home.appendingPathComponent(".local/bin/warpmesh-input") }
+    var launchAgentURL: URL { home.appendingPathComponent("Library/LaunchAgents/com.pcc258.warpmesh.node.plist") }
+
+    var autoStartEnabled: Bool { fm.fileExists(atPath: launchAgentURL.path) }
+
+    var nodeArguments: [String] {
+        let agents = "[{\"id\":\"codex\",\"name\":\"Codex\",\"kind\":\"pty\",\"command\":[\"/opt/homebrew/bin/codex\"]},{\"id\":\"dsh\",\"name\":\"DSH\",\"kind\":\"pty\",\"command\":[\"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh\"]}]"
+        return [
+            "-server=\(server)", "-data-dir=\(dataDir.path)", "-name=\(name)", "-shell=/bin/zsh",
+            "-allow-paths=\(home.path),/tmp", "-ui-port=0", "-auto-vnc=false",
+            "-screen-media=true", "-capture-helper=builtin", "-input-helper=\(inputHelper.path)", "-agents=\(agents)",
+        ]
+    }
+
+    // Setting only: writes a per-user LaunchAgent; takes effect on next login.
+    // It is never enabled unless the user turns the settings switch on.
+    func setAutoStart(_ enabled: Bool) -> Bool {
+        if enabled {
+            guard registered else { error = "本机尚未注册，无法设置自动启动"; return false }
+            let dir = launchAgentURL.deletingLastPathComponent()
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let args = [nodeBinary.path] + nodeArguments
+            let plist: [String: Any] = [
+                "Label": "com.pcc258.warpmesh.node",
+                "ProgramArguments": args,
+                "RunAtLoad": true,
+                "KeepAlive": false,
+                "StandardOutPath": logFile.path,
+                "StandardErrorPath": logFile.path,
+                "WorkingDirectory": home.path,
+            ]
+            guard let data = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0),
+                  (try? data.write(to: launchAgentURL, options: .atomic)) != nil else {
+                error = "写入 LaunchAgent 失败"
+                return false
+            }
+            return true
+        } else {
+            try? fm.removeItem(at: launchAgentURL)
+            return true
+        }
+    }
 
     var registered = false
     var running = false
@@ -100,15 +141,10 @@ final class LocalNodeManager {
         try? fm.createDirectory(at: dataDir, withIntermediateDirectories: true)
         try? fm.createDirectory(at: logFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !fm.fileExists(atPath: logFile.path) { fm.createFile(atPath: logFile.path, contents: nil) }
-        let agents = "[{\"id\":\"codex\",\"name\":\"Codex\",\"kind\":\"pty\",\"command\":[\"/opt/homebrew/bin/codex\"]},{\"id\":\"dsh\",\"name\":\"DSH\",\"kind\":\"pty\",\"command\":[\"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh\"]}]"
         let task = Process()
         task.executableURL = nodeBinary
         task.currentDirectoryURL = home
-        task.arguments = [
-            "-server=\(server)", "-data-dir=\(dataDir.path)", "-name=\(name)", "-shell=/bin/zsh",
-            "-allow-paths=\(home.path),/tmp", "-ui-port=0", "-auto-vnc=false",
-            "-screen-media=true", "-capture-helper=builtin", "-input-helper=\(inputHelper.path)", "-agents=\(agents)",
-        ]
+        task.arguments = nodeArguments
         do {
             let handle = try FileHandle(forWritingTo: logFile)
             try handle.seekToEnd()
