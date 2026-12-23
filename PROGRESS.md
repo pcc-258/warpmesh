@@ -1,8 +1,8 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 17:57 CST
+> **最后更新：** 2026-12-23 17:59 CST
 > **当前分支：** `feat/workbench`  
-> **最新提交：** `3c161d6`（已同步 `main` 与 `origin/feat/workbench`）  
+> **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
 
@@ -10,17 +10,19 @@
 
 ## 一眼看进度
 
-| 阶段 | 内容 | 状态 |
+| 阶段 | 内容 | 当前状态 |
 |---|---|---|
 | W0 | 设计文档、Flutter 工程、工作分支 | ✅ 完成 |
-| W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ 后端完成；服务器/Flutter Web 已部署，coturn 待做 |
-| W2 | Agent 网关、Flutter 登录/设备/Agent 页面 | ✅ 完成首版 |
-| W3 | 唯一 Owner、细粒度权限模型、用户管理 UI、越权测试 | ✅ 完成 |
-| W4 | `screen-media` 远程桌面 WebRTC | ⏳ 协议/信令/Node 骨架完成，采集与 Flutter 视图待做 |
-| W5 | 文件、浏览器/媒体、Flutter Web 部署、设置项 | ◐ 部分完成 |
-| W6 | 设备密钥/配对、E2EE、CLI token 安全 | ☐ 未开始 |
+| W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ 后端与配置完成；VPS coturn 进程尚未安装（非阻塞） |
+| W2 | 登录、设备、Agent、终端、文件、远程桌面、原生 macOS 客户端 | ✅ 完成可用版本 |
+| W3 | 唯一 Owner、细粒度 grants、用户管理、越权测试 | ✅ 完成 |
+| W4 | `screen-media` 远程桌面 | ✅ 可用原型完成：macOS JPEG 帧采集 + 输入注入 + Flutter/原生桌面页；WebRTC 视频轨为后续升级项 |
+| W5 | 文件、浏览器/媒体、Flutter Web 部署、设置、注册、更新、图标 | ✅ 核心完成：文件浏览/下载、Flutter Web 与原生 App 已部署、更新源与注册流程已做；文件上传与浏览器/媒体 UI 尚未做 |
+| W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ☐ 未开始（后续阶段） |
 
-图例：✅ 完成　⏳ 进行中　◐ 部分完成　☐ 未开始
+图例：✅ 已完成当前范围　◐ 部分完成　☐ 未开始
+
+> 说明：PROGRESS 下方保留了按时间倒序的完整实现记录；其中旧日期里写的“待做/未完成”是当时的中间状态，当前状态以本表和最新日期章节为准。
 
 ---
 
@@ -248,26 +250,28 @@
 
 | 设备 | Device ID | 状态 | Agent | 说明 |
 |---|---|---|---|---|
-| VPS Linux | `dev-eb0a848920f540a0` | 在线 | Shell；DSH/Codex 未安装 | systemd 服务 `warpmesh-node.service` 当前运行，**未设置为开机启动** |
-| MacBook | `dev-0c4c44afdca7f257` | 在线 | Shell、Codex 可用；DSH 未安装 | 当前手动后台进程运行，**未配置 LaunchAgent 开机启动** |
+| VPS Linux | `dev-eb0a848920f540a0` | 在线 | DSH/Codex 未安装 | systemd `warpmesh-node.service` 运行，**未设置开机启动** |
+| MacBook | `dev-0c4c44afdca7f257` | 在线 | Codex、DSH 可用（Shell 走终端页） | 原生客户端/CLI 后台进程运行，**未配置 LaunchAgent 开机启动** |
 
-- Mac 上未找到 `dsh` 可执行文件（PATH 中只有 `codex`，位于 `/opt/homebrew/bin/codex`）；DSH 桌面应用不是 CLI。Agent 页面会显示 DSH 适配器但为不可用状态。要接入 DSH CLI，需要安装 CLI 或提供实际命令路径。
-- 手机控制 DSH/Codex 路径：登录 `https://warpmesh.duckdns.org/` → 设备 → 选择目标设备 → 「Agent 会话」→ 选择 DSH/Codex/Shell → 输入 prompt。当前没有独立的“手机控制 DSH”入口，Agent 会话页就是入口。
+- Mac 上 DSH CLI 路径为 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`；同时创建了 `~/.local/bin/dsh` 链接。
+- 原生 macOS 客户端已替代 WebView 壳：`/Users/chencheng.peng/Applications/WarpMesh.app`，AppKit + SwiftTerm，无网页缓存问题。
+- 登录会话持久化：服务端 SQLite sessions，TTL 30 天，服务重启不掉登录；客户端 token 保存于 `~/Library/Application Support/WarpMesh/session-token`（0600）。
+- 图标已统一：黑白极简 W 几何标（Mac AppIcon.icns、Flutter macOS/Android/Web/Windows 资产、VPS Web 图标）。
 
-## 下一步（按顺序）
+## 剩余工作（按优先级）
 
-1. W4：完成 `screen-media` 协议、服务端 WS/WebRTC 信令路由、Node 采集 helper 接口与 Pion 视频轨；Flutter `RTCVideoRenderer` 与输入通道。
-2. 继续 W5：Flutter 文件页、浏览器/媒体操作、Flutter Web 部署到 VPS（`/opt/warpmesh/workbench` + `-workbench-dir`）。
-3. W5：Flutter 文件页、浏览器/媒体操作、Flutter Web 部署到 VPS（`/opt/warpmesh/workbench` + `-workbench-dir`）。
-4. W1 部署：在 VPS `120.77.79.143` 安装 coturn，配置 3478/5349 与 relay 端口段。
-5. W6：设备密钥对/配对、应用层 E2EE、CLI token 从 query 迁移到 Header。
+1. W4 升级：接入 WebRTC 视频轨（当前为 1 fps JPEG 原型）；补 Windows/Linux 屏幕采集 helper。
+2. W5 补全：文件上传、浏览器/媒体操作 UI；Android APK 在 GitHub Actions 构建并发布首个 Release（需固定 Android 签名 Secrets）。
+3. W1 部署：VPS 安装 coturn，配置 3478/5349 与 relay 端口段。
+4. W6：设备密钥对/配对、应用层 E2EE、CLI token 从 query 迁移到 Header。
 
 ---
 
 ## 环境与已知限制
 
-- macOS 当前使用 CommandLineTools，缺少完整 Xcode；macOS 原生构建与 `flutter run -d macos` 待安装 Xcode 后验证。
-- Android SDK 未安装；APK 构建待 Android Studio/SDK 就绪后验证。
+- 原生 macOS 客户端不依赖 Xcode（AppKit + SwiftTerm 直接编译安装）；Flutter 原生 macOS `.dmg` 仍需要完整 Xcode/CocoaPods。
+- Android SDK 本机未安装；APK 由 GitHub Actions 构建，当前尚无已发布 GitHub Release。
+- 远程桌面当前为 1 fps JPEG 帧原型；屏幕采集目前实现 macOS，输入 helper 需要辅助功能权限，采集需要屏幕录制权限。
 - Windows/Linux 原生构建需在对应平台或 CI 上验证；Flutter Web 已在本机构建成功。
 - VPS `120.77.79.143` 目前只做过只读检查：Ubuntu 26.04 x86_64、2 vCPU、约 1.7 GiB RAM，现有 `warpmesh-server` 占用 `443/tcp`；未部署 coturn，未修改线上二进制。
 - Flutter Web 构建产物位于 `client/build/web`（未纳入 Git）。
