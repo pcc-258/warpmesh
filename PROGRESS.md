@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 19:18 CST
+> **最后更新：** 2026-12-23 19:46 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -13,12 +13,12 @@
 | 阶段 | 内容 | 当前状态 |
 |---|---|---|
 | W0 | 设计文档、Flutter 工程、工作分支 | ✅ 完成 |
-| W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ 后端与配置完成；VPS coturn 进程尚未安装（非阻塞） |
+| W1 | 自有 STUN/TURN 配置、动态 ICE、移除公共 STUN | ✅ VPS coturn 已安装并运行（REST 鉴权/TLS/UFW 已配）；公网 UDP/TCP 3478 受云安全组限制，需要放行 3478/5349/49160-49200 |
 | W2 | 登录、设备、Agent、终端、文件、远程桌面、原生 macOS 客户端 | ✅ 完成可用版本 |
 | W3 | 唯一 Owner、细粒度 grants、用户管理、越权测试 | ✅ 完成 |
 | W4 | `screen-media` 远程桌面 | ✅ 可用原型完成：macOS JPEG 帧采集 + 输入注入 + Flutter/原生桌面页；WebRTC 视频轨为后续升级项 |
-| W5 | 文件、浏览器/媒体、Flutter Web 部署、设置、注册、更新、图标 | ✅ 完成：文件浏览/下载/上传、浏览器/媒体动作、Flutter Web 与原生 App、设置页、注册、更新源、图标；Android APK 已构建 |
-| W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ☐ 未开始（后续阶段） |
+| W5 | 文件、浏览器/媒体、Flutter Web 部署、设置、注册、更新、图标 | ✅ 完成：文件浏览/下载/上传、浏览器/媒体动作、Flutter Web 与原生 App、设置页、注册、更新源、图标；Android 固定签名 APK + GitHub Release v1.0.1 已发布 |
+| W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ◐ 设备 Ed25519 身份密钥 + 配对指纹 + CLI token 迁移到 Authorization Header 已完成；应用层 E2EE 载荷加密未开始 |
 
 图例：✅ 已完成当前范围　◐ 部分完成　☐ 未开始
 
@@ -77,6 +77,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 19:45 收尾：coturn、原生账户管理、Android 签名发布、W6 起步
+
+- **W1 coturn**：VPS 安装 `coturn` 并启用；`/etc/turnserver.conf` 配置 REST 鉴权、3478 UDP/TCP 与 5349 TLS、relay 49160–49200、TLS 证书；`/etc/warpmesh.env` 写入 `WARPMESH_TURN_URLS/SECRET/TTL`，重启 relay 后 `/api/rtc-config` 返回带用户名/credential 的 turn 条目；本地 `turnutils_uclient` 中继收发验证 20/20 包成功。UFW 已放行 3478/5349/49160–49200；从 Mac 访问 120.77.79.143:3478 仍超时，判断为云安全组未放行，需要在云控制台开放这些端口。
+- **原生账户管理页**：新增侧栏「账户」；账户列表、角色徽章、每设备 grants 摘要；新建账户、编辑角色/密码/每设备 7 项能力（查看/终端/Agent/桌面/文件/网页/媒体）、删除、转移 Owner；Owner 权限校验；已截图验证（共 2 账户、1 Owner）。
+- **Android 固定签名 + 正式 Release**：生成 2048-bit RSA release keystore（保存在 `~/.config/warpmesh/android-signing.txt`，0600），设置 GitHub Secrets `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`/`ANDROID_KEY_PASSWORD`/`ANDROID_KEY_ALIAS`；版本升至 `1.0.1+2`；独立工作流 `android-apk.yml` 签名构建成功（run 51320596098，4m57s）；APK 90,606,848 bytes，SHA-256 `d54e9fb6e7c617b113270cd7ef715b1b013a2e2b9e8faca1cfd2b493ba0ee99a`；已更新 VPS `/downloads/` 并创建 GitHub Release `v1.0.1`（Latest），`/api/latest-release` 已返回 v1.0.1。
+- **W6 起步**：Node 首次启动生成 Ed25519 设备身份密钥 `device-identity.json`（0600），上报公钥 `deviceKey` 与 `fingerprint`（SHA-256 分组指纹）；原生设备详情显示配对指纹；CLI `terminal` 子命令的 token 改为 `Authorization: Bearer` Header（不再拼入 URL query）；应用层 payload E2EE 尚未实现。
+- 提交：`dd9b40a`（账户页）、`f1c94c0`（版本 1.0.1）、`69d5fe6`（设备身份 + CLI Header）。
 
 ### 2026-12-23 19:17 图标升级：黑白几何狐狸吉祥物
 
