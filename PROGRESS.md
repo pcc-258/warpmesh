@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 18:45 CST
+> **最后更新：** 2026-12-23 18:59 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,16 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 19:00 远程桌面高帧率：ScreenCaptureKit 30 fps + 自适应质量/分辨率
+
+- 原实现每帧启动 `screencapture`+`sips` 两个进程，且 Node 把 maxFps 硬限制为 5，实际只有 1 fps。
+- 新增原生 helper `client/macos/helper/capture.swift`（编译到 `~/.local/bin/warpmesh-capture`）：ScreenCaptureKit `SCStream` 直接输出 CVPixelBuffer → CIImage → JPEG，长边/帧率/质量可配；支持 stdin 实时调整 `quality` 和 `scale`。
+- 本机基准：1440×930、quality 0.7、24–30 fps，约 175–207 KB/帧（约 40 Mbps 原始码率）；1280×827 quality 0.6 约 116 KB/帧、30 fps。
+- Node `/ws/screen-media` 改为读取 helper 的长度前缀 JPEG 流；发送耗时反馈到 helper：拥塞时先降 JPEG 质量、再降分辨率（最低 0.2 scale），有余量时先恢复分辨率再升质量（自动利用可用上行带宽）。
+- maxFps 上限从 5 提升到 60；默认改为 24 fps；原生设置新增 1/5/15/24/30 fps、长边 1280/1440/1920/2560 px；Flutter 客户端请求改为 24 fps。
+- 实测注意：测试期间用户正在做 S3 迁移占用上行，Mac→VPS 实测仅约 0.25 MB/s，导致经 VPS 中继只有约 0.1–0.35 MB/s 的帧吞吐；这是链路瓶颈而非采集瓶颈。helper 本机 30 fps 已验证。
+- 已安装最新 Node 与 helper 到 Mac 并重启节点，原生 App 已更新；Android APK 需等上行空闲后重新构建以包含 24 fps 请求。
 
 ### 2026-12-23 18:42 Android APK 构建成功并上线下载
 
