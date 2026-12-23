@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 19:15 CST
+> **最后更新：** 2026-12-23 19:18 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,13 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 19:17 图标升级：黑白几何狐狸吉祥物
+
+- 保留白底圆角块 + 黑色粗线开放圆环（左下直角）的黑白极简风格。
+- 去掉 W 字母，改为对称几何狐狸/狐面吉祥物：尖耳、内耳镂空、斜眼、菱形鼻与短嘴线；黑白高对比，16px 仍可识别轮廓。
+- 已替换原生 Mac AppIcon.icns + Info.plist、Flutter macOS/Android/Web/Windows 全部资产，并重新部署 VPS Web；`/icons/Icon-512.png` 200。
+- Android APK 重新构建后生效；原生 Mac App 退出重开即生效。
 
 ### 2026-12-23 19:15 节点注册继承 OS 用户上下文
 
