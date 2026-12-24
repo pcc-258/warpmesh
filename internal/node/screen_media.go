@@ -183,13 +183,14 @@ func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, 
 		changed := false
 		congested := sendDelay > interval*12/10
 		spare := sendDelay < interval*5/10
-		if congested {
+		switch {
+		case congested:
 			spareStreak = 0
 			congestStreak++
-		} else if spare {
+		case spare:
 			congestStreak = 0
 			spareStreak++
-		} else {
+		default:
 			congestStreak, spareStreak = 0, 0
 		}
 		if congested && congestStreak >= 2 && time.Since(lastAdjust) > 120*time.Millisecond {

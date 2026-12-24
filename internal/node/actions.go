@@ -67,10 +67,8 @@ func (a *Node) handleMediaPlay(msg protocol.Message) error {
 			return a.send(protocol.Message{Type: protocol.TypeRPCResult, SessionID: msg.SessionID, Service: msg.Type, Error: err.Error()})
 		}
 		target = validated
-	} else {
-		if !a.pathAllowed(target) {
-			return a.send(protocol.Message{Type: protocol.TypeRPCResult, SessionID: msg.SessionID, Service: msg.Type, Error: "media path is outside the allowed directories"})
-		}
+	} else if !a.pathAllowed(target) {
+		return a.send(protocol.Message{Type: protocol.TypeRPCResult, SessionID: msg.SessionID, Service: msg.Type, Error: "media path is outside the allowed directories"})
 	}
 	if err := launchExternal(target); err != nil {
 		return a.send(protocol.Message{Type: protocol.TypeRPCResult, SessionID: msg.SessionID, Service: msg.Type, Error: err.Error()})

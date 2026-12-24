@@ -1,6 +1,7 @@
 package node
 
 import (
+	"runtime"
 	"testing"
 )
 
@@ -21,8 +22,12 @@ func TestDefaultAgentSpecsIncludeCliAgentsOnly(t *testing.T) {
 }
 
 func TestAgentInfosReportsAvailability(t *testing.T) {
+	availableCommand := "/bin/sh"
+	if runtime.GOOS == "windows" {
+		availableCommand = "cmd.exe"
+	}
 	a := &Node{cfg: Config{Agents: []AgentSpec{
-		{ID: "available", Name: "Available", Kind: "pty", Command: []string{"/bin/sh"}},
+		{ID: "available", Name: "Available", Kind: "pty", Command: []string{availableCommand}},
 		{ID: "missing", Name: "Missing", Kind: "pty", Command: []string{"warpmesh-agent-that-does-not-exist"}},
 	}}}
 	infos := a.agentInfos()

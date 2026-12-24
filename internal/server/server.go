@@ -616,7 +616,6 @@ func (s *Server) validSession(token string) (string, bool) {
 		s.sessionsMu.Lock()
 		s.sessions[token] = entry
 		s.sessionsMu.Unlock()
-		ok = true
 	}
 	user, err := s.reg.GetUser(entry.username)
 	if err != nil {
