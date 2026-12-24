@@ -1,3 +1,4 @@
+import WebRTC
 import AppKit
 import SwiftTerm
 
@@ -759,12 +760,16 @@ final class ScreenMediaViewController: NSViewController {
     let device: ServerDevice
     weak var main: MainViewController?
     private var client: WebSocketClient?
+    private var webrtc: WebRTCScreenController?
     private let imageView = RemoteImageView()
+    private let rtcView = RTCMTLVideoView(frame: .zero)
+    private let mediaBox = NSView()
     private let statusLabel = label("未连接", size: 11, weight: .semibold, color: WMTheme.muted)
     private let errorLabel = label("", size: 12, color: WMTheme.red)
     private let textField = SubmitField()
     private var frames = 0
-    private var imageAspect: CGFloat = 3456.0 / 2234.0
+    private weak var headerView: NSView?
+    private weak var bottomBar: NSView?
 
     init(model: AppModel, device: ServerDevice, main: MainViewController) {
         self.model = model; self.device = device; self.main = main
@@ -778,46 +783,133 @@ final class ScreenMediaViewController: NSViewController {
         view.layer?.backgroundColor = WMTheme.background.cgColor
     }
 
+    private func styleGlass(_ v: NSView, radius: CGFloat) {
+        v.wantsLayer = true
+        v.layer?.backgroundColor = NSColor(calibratedWhite: 0.07, alpha: 0.92).cgColor
+        v.layer?.cornerRadius = radius
+        v.layer?.borderWidth = 1
+        v.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.12).cgColor
+        v.translatesAutoresizingMaskIntoConstraints = false
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        let back = ClosureButton(title: "‹ 返回") { [weak self] in guard let self else { return }; self.main?.showDeviceDetail(self.device) }
-        let header = hstack([back, vstack([label("\(device.name) · 远程桌面", size: 16, weight: .semibold), label("\(AppPreferences.qualityMode == "fluency" ? "流畅优先" : (AppPreferences.qualityMode == "clarity" ? "高清优先" : "自动模式")) · 自动清晰度/FPS · 点击、拖动、键盘输入", size: 11, color: WMTheme.muted)], spacing: 2), spacer(), statusLabel], spacing: 10)
+        let back = ClosureButton(title: "‹ 设备") { [weak self] in guard let self else { return }; self.main?.showDeviceDetail(self.device) }
+        let titleLabel = label(device.name, size: 16, weight: .semibold, color: WMTheme.text)
+        let subtitle = label("远程桌面 · WebRTC H.264 硬件编码", size: 11, color: WMTheme.muted)
+        statusLabel.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        let statusPill = NSView()
+        styleGlass(statusPill, radius: 11)
+        statusPill.addSubview(statusLabel)
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            statusLabel.leadingAnchor.constraint(equalTo: statusPill.leadingAnchor, constant: 10),
+            statusLabel.trailingAnchor.constraint(equalTo: statusPill.trailingAnchor, constant: -10),
+            statusLabel.topAnchor.constraint(equalTo: statusPill.topAnchor, constant: 4),
+            statusLabel.bottomAnchor.constraint(equalTo: statusPill.bottomAnchor, constant: -4),
+        ])
+        let fullButton = ClosureButton(title: "⤢ 全屏") { [weak self] in self?.view.window?.toggleFullScreen(nil) }
+        let header = hstack([back, vstack([titleLabel, subtitle], spacing: 1), spacer(), statusPill, fullButton], spacing: 10)
+        headerView = header
+        header.translatesAutoresizingMaskIntoConstraints = true
+        view.addSubview(header)
+
         errorLabel.maximumNumberOfLines = 2
         errorLabel.isHidden = true
+        errorLabel.translatesAutoresizingMaskIntoConstraints = true
+        view.addSubview(errorLabel)
+
+        mediaBox.translatesAutoresizingMaskIntoConstraints = true
+        mediaBox.wantsLayer = true
+        mediaBox.layer?.backgroundColor = NSColor.black.cgColor
+        mediaBox.layer?.cornerRadius = 16
+        mediaBox.layer?.masksToBounds = true
+        mediaBox.layer?.borderWidth = 1
+        mediaBox.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.08).cgColor
+        view.addSubview(mediaBox)
+
+        rtcView.translatesAutoresizingMaskIntoConstraints = false
+        mediaBox.addSubview(rtcView)
+
+        // Transparent event overlay stays above the video to receive pointer/scroll input.
         imageView.wantsLayer = true
-        imageView.layer?.backgroundColor = NSColor.black.cgColor
-        imageView.layer?.cornerRadius = 14
-        imageView.layer?.masksToBounds = true
+        imageView.layer?.backgroundColor = NSColor.clear.cgColor
         imageView.imageScaling = .scaleAxesIndependently
         imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.isHidden = false
         imageView.onPointer = { [weak self] x, y, mode in
             self?.client?.sendJSON(["type": "input:pointer", "x": x, "y": y, "button": mode == "click" ? 1 : 0, "data": mode])
         }
         imageView.onScroll = { [weak self] dx, dy in
             self?.client?.sendJSON(["type": "input:scroll", "deltaX": dx, "deltaY": dy])
         }
-        textField.placeholderString = "输入文本发送到远端"
+        mediaBox.addSubview(imageView)
+        NSLayoutConstraint.activate([
+            rtcView.leadingAnchor.constraint(equalTo: mediaBox.leadingAnchor),
+            rtcView.trailingAnchor.constraint(equalTo: mediaBox.trailingAnchor),
+            rtcView.topAnchor.constraint(equalTo: mediaBox.topAnchor),
+            rtcView.bottomAnchor.constraint(equalTo: mediaBox.bottomAnchor),
+            imageView.leadingAnchor.constraint(equalTo: mediaBox.leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: mediaBox.trailingAnchor),
+            imageView.topAnchor.constraint(equalTo: mediaBox.topAnchor),
+            imageView.bottomAnchor.constraint(equalTo: mediaBox.bottomAnchor),
+        ])
+
+        let bar = NSView()
+        bar.wantsLayer = true
+        bar.layer?.backgroundColor = NSColor(calibratedWhite: 0.07, alpha: 0.94).cgColor
+        bar.layer?.cornerRadius = 14
+        bar.layer?.borderWidth = 1
+        bar.layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.14).cgColor
+        bottomBar = bar
+        bar.translatesAutoresizingMaskIntoConstraints = true
+        view.addSubview(bar)
+
+        textField.placeholderString = "向远端发送文本…"
         textField.font = NSFont.systemFont(ofSize: 13)
         textField.translatesAutoresizingMaskIntoConstraints = false
-        textField.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        textField.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        textField.widthAnchor.constraint(equalToConstant: 260).isActive = true
         textField.onSubmit = { [weak self] in self?.sendText() }
         let sendBtn = ClosureButton(title: "发送") { [weak self] in self?.sendText() }
+        let sep1 = NSView()
+        sep1.wantsLayer = true
+        sep1.layer?.backgroundColor = NSColor(calibratedWhite: 1, alpha: 0.12).cgColor
+        sep1.translatesAutoresizingMaskIntoConstraints = false
+        sep1.widthAnchor.constraint(equalToConstant: 1).isActive = true
+        sep1.heightAnchor.constraint(equalToConstant: 22).isActive = true
         let enter = ClosureButton(title: "Enter") { [weak self] in self?.sendScreenKey("enter") }
         let esc = ClosureButton(title: "Esc") { [weak self] in self?.sendScreenKey("escape") }
         let tab = ClosureButton(title: "Tab") { [weak self] in self?.sendScreenKey("tab") }
-        let bottom = hstack([textField, sendBtn, enter, esc, tab], spacing: 6)
-        let stack = vstack([header, errorLabel, imageView, bottom], spacing: 8)
-        view.addSubview(stack)
+        let hints = label("拖动移动 · 单击点击 · 滚轮滚动", size: 10.5, color: WMTheme.muted)
+        let barStack = hstack([textField, sendBtn, sep1, enter, esc, tab, spacer(), hints], spacing: 7)
+        barStack.translatesAutoresizingMaskIntoConstraints = false
+        bar.addSubview(barStack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -18),
-            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 16),
-            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -16),
-            imageView.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            imageView.heightAnchor.constraint(greaterThanOrEqualToConstant: 280),
-            bottom.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            textField.widthAnchor.constraint(greaterThanOrEqualToConstant: 240),
+            barStack.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 10),
+            barStack.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -12),
+            barStack.topAnchor.constraint(equalTo: bar.topAnchor, constant: 8),
+            barStack.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -8),
+            bar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            bar.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -18),
         ])
+
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        let w = view.bounds.width
+        let h = view.bounds.height
+        guard w > 0, h > 0 else { return }
+        headerView?.frame = NSRect(x: 18, y: h - 58, width: w - 36, height: 42)
+        errorLabel.frame = NSRect(x: 18, y: h - 82, width: w - 36, height: 18)
+        mediaBox.frame = NSRect(x: 14, y: 14, width: w - 28, height: max(200, h - 70))
+        rtcView.frame = mediaBox.bounds
+        imageView.frame = mediaBox.bounds
+        if let bar = bottomBar {
+            let bw = min(760, w - 72)
+            bar.frame = NSRect(x: (w - bw) / 2, y: 24, width: bw, height: 48)
+        }
     }
 
     override func viewDidAppear() {
@@ -828,6 +920,14 @@ final class ScreenMediaViewController: NSViewController {
         super.viewWillDisappear()
         client?.sendJSON(["type": "screen-media:stop"])
         client?.close(); client = nil
+        webrtc?.close(); webrtc = nil
+    }
+
+    private func showError(_ text: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.errorLabel.stringValue = text
+            self?.errorLabel.isHidden = false
+        }
     }
 
     private func connect() async {
@@ -835,35 +935,55 @@ final class ScreenMediaViewController: NSViewController {
         do {
             let c = try await model.api.openWebSocket(device: device.id, kind: "screen-media", path: "/ws/screen-media")
             client = c
+            let rtcConfig = (try? await model.api.rtcConfig(device: device.id)) ?? [:]
+            let rawServers = rtcConfig["iceServers"] as? [[String: Any]] ?? []
             c.onText = { [weak self] text in
                 guard let self, let obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
                 switch type {
+                case "screen-media:answer":
+                    if let data = obj["data"] as? String { self.webrtc?.handleAnswer(base64: data) }
+                case "screen-media:ice":
+                    if let data = obj["data"] as? String { self.webrtc?.handleIce(base64: data) }
                 case "screen-media:frame":
+                    // Legacy JPEG fallback from older nodes.
                     if let data = openSessionData(self.e2ee, obj), let img = NSImage(data: data) {
                         self.imageView.image = img
+                        self.imageView.isHidden = false
                         self.frames += 1
-                        self.statusLabel.stringValue = "已连接 · \(self.frames) 帧"
+                        self.statusLabel.stringValue = "旧节点 JPEG 回退 · \(self.frames) 帧"
                         self.errorLabel.isHidden = true
                     }
                 case "screen-media:error":
-                    self.errorLabel.stringValue = (obj["error"] as? String) ?? "远程桌面错误"
-                    self.errorLabel.isHidden = false
+                    self.showError((obj["error"] as? String) ?? "远程桌面错误")
                 default: break
                 }
             }
             c.onClosed = { [weak self] _ in
                 self?.statusLabel.stringValue = "已断开"
                 self?.statusLabel.textColor = WMTheme.muted
+                self?.webrtc?.close()
             }
             c.connect()
-            var start: [String: Any] = ["type": "screen-media:start", "displayId": "main", "maxFps": AppPreferences.screenFps, "width": AppPreferences.screenMaxWidth, "qualityMode": AppPreferences.qualityMode]
-            if let e = e2ee { start["e2eePub"] = e.publicKey }
-            c.sendJSON(start)
-            statusLabel.stringValue = "已连接"
-            statusLabel.textColor = WMTheme.green
+            let controller = WebRTCScreenController(renderView: rtcView)
+            webrtc = controller
+            controller.onSendSignal = { [weak c] payload in c?.sendJSON(payload) }
+            controller.onState = { [weak self] (text: String, live: Bool) in
+                self?.statusLabel.stringValue = "● " + text
+                self?.statusLabel.textColor = live ? WMTheme.green : WMTheme.muted
+                if live { self?.errorLabel.isHidden = true; self?.imageView.isHidden = true }
+            }
+            controller.onError = { [weak self] msg in self?.showError(msg) }
+            controller.start(iceServers: rawServers)
+            if let e = e2ee {
+                var msg: [String: Any] = ["type": "input:text"]
+                msg.merge(e.payloadFields("")) { _, b in b }
+                c.sendJSON(msg)
+            }
+            statusLabel.stringValue = "● 正在协商 WebRTC H264…"
+            statusLabel.textColor = WMTheme.muted
+            errorLabel.isHidden = true
         } catch {
-            errorLabel.stringValue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            errorLabel.isHidden = false
+            showError((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }
     }
 
@@ -891,3 +1011,4 @@ final class ScreenMediaViewController: NSViewController {
         }
     }
 }
+

@@ -1,5 +1,8 @@
 // swift-tools-version:5.9
 import PackageDescription
+import Foundation
+
+let frameworkPath = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path + "/Frameworks"
 
 let package = Package(
     name: "WarpMeshNative",
@@ -11,7 +14,9 @@ let package = Package(
         .executableTarget(
             name: "WarpMesh",
             dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
-            path: "Sources/WarpMesh"
+            path: "Sources/WarpMesh",
+            swiftSettings: [.unsafeFlags(["-F", frameworkPath])],
+            linkerSettings: [.unsafeFlags(["-F", frameworkPath, "-framework", "WebRTC", "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         )
     ]
 )

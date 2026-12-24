@@ -82,6 +82,11 @@ final class APIClient {
         return try decoder.decode(WSTicket.self, from: data)
     }
 
+    func rtcConfig(device: String) async throws -> [String: Any] {
+        let data = try await request("GET", "/api/rtc-config", query: ["device": device])
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+
     func createInvite(name: String) async throws -> InviteInfo {
         let data = try await request("POST", "/api/invites", body: ["name": name])
         return try decoder.decode(InviteInfo.self, from: data)

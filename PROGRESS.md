@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 18:01 CST
+> **最后更新：** 2026-12-24 18:20 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,14 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 18:20 原生 Mac 客户端 WebRTC H264 视频显示 + 远程桌面 UI 重做
+
+- 原生 App 接入官方 WebRTC-SDK 150.7871.10 macOS framework（vendored `client/macos/native/Frameworks/WebRTC.framework`，29MB），Swift 直接使用 RTCPeerConnection + RTCMTLVideoView（Metal 硬件解码）。
+- `WebRTCScreenController`：从 `/api/rtc-config` 取 TURN/STUN，创建 recvonly video transceiver，SDP/ICE over `/ws/screen-media`，接收 Pion H264 track 并挂到 Metal view；E2EE WebSocket 输入键保持。
+- 原生远程桌面界面重做：全窗口视频画布（16px 圆角）、顶部悬浮状态 pill（● WebRTC · H264 直播中）、全屏按钮、底部玻璃工具条（文本发送/Enter/Esc/Tab/手势提示）；透明事件层覆盖视频接收点击/拖动/滚轮。
+- 实机截图验证：原生窗口内成功显示 WebRTC H264 实时桌面画面，状态绿色；自动布局问题已改为确定性的 viewDidLayout 手工布局，避免崩溃。
+- 修复：`Package.swift` 将 WebRTC `-F/-framework/-rpath` 仅链接到 WarpMesh target；启动加 `-ApplePersistenceIgnoreState YES` 避免崩溃恢复弹窗。
 
 ### 2026-12-24 16:23 WebRTC H264 视频轨已跑通 RTP 收帧
 
