@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:36 CST
+> **最后更新：** 2026-12-24 19:37 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,11 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:40 恢复码 + 本地 break-glass CLI
+
+- `internal/trust/recovery.go`：高熵一次性恢复码（XXXX-XXXX-XXXX），加盐 SHA-256 只存哈希；`SaveRecoveryFile` 0600；`Redeem` 单次作废；`recovery_test.go` 通过。
+- `cmd/server security` 子命令：`break-glass --data-dir ... --reason ...` 将 security.json 重置 dev 并撤销 control_devices.json 全部设备；`generate-recovery --count N` 生成并一次性打印恢复码；`redeem-recovery --code ...` 校验并消费。全部为服务器本机文件操作，不经 HTTP API。
 
 ### 2026-12-24 19:36 Step-up 审批票据 API
 
