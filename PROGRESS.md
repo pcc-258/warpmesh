@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 11:42 CST
+> **最后更新：** 2026-12-24 11:48 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,12 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-24 11:48 图标改为极简几何狐狸剪影
+
+- 去掉上一版可爱的圆脸、瞳孔、腮红、光晕与圆环；改为深青绿渐变圆角块 + 单块奶油色几何狐狸剪影。
+- 造型：尖耳、宽颊、收尖下颌的折纸/几何轮廓，仅保留两道斜切眼缝与一个珊瑚色菱形鼻；无多余细节，16px 仍可识别。
+- 已替换原生 Mac AppIcon、Flutter 各平台图标与 Web 图标；Web 重新构建部署并保留 APK 下载（返回 200）；Android APK 需下一次构建带新图标。
 
 ### 2026-12-24 11:40 Android v1.0.2 发布（E2EE + 柔化狐狸图标）
 
