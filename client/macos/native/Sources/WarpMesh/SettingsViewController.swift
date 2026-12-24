@@ -13,6 +13,8 @@ final class SettingsViewController: NSViewController {
     private var modePopup: NSPopUpButton!
     private var widthPopup: NSPopUpButton!
     private var fontPopup: NSPopUpButton!
+    private let securityProfileLabel = label("读取中…", size: 12, weight: .semibold, color: WMTheme.muted)
+    private let securityDetailLabel = label("", size: 11, color: WMTheme.muted)
 
     init(model: AppModel, main: MainViewController) {
         self.model = model
@@ -53,6 +55,24 @@ final class SettingsViewController: NSViewController {
         super.viewDidLoad()
         manager.refresh()
         build()
+        Task { await loadSecurityStatus() }
+    }
+
+    private func loadSecurityStatus() async {
+        do {
+            let obj = try await model.api.securitySettings()
+            let settings = obj["settings"] as? [String: Any] ?? [:]
+            let profile = settings["profile"] as? String ?? "dev"
+            let whitelist = settings["controlWhitelist"] as? String ?? "off"
+            let dev = obj["devWarning"] as? Bool ?? (profile == "dev")
+            await MainActor.run {
+                self.securityProfileLabel.stringValue = dev ? "DEV · 安全强制已关闭（开发调试）" : "\(profile.uppercased()) · 安全加固已启用"
+                self.securityProfileLabel.textColor = dev ? WMTheme.orange : WMTheme.green
+                self.securityDetailLabel.stringValue = "控制设备白名单：\(whitelist) · confirm step-up：\(settings["stepUpConfirm"] as? Bool ?? false ? "开" : "关") · 敏感 step-up：\(settings["stepUpSensitive"] as? Bool ?? false ? "开" : "关")"
+            }
+        } catch {
+            await MainActor.run { self.securityProfileLabel.stringValue = "安全状态读取失败" }
+        }
     }
 
     private func build() {
@@ -153,6 +173,8 @@ final class SettingsViewController: NSViewController {
             NSWorkspace.shared.activateFileViewerSelecting([Keychain.fileURL])
         }
         let securityCard = card("数据与安全", [
+            securityProfileLabel,
+            securityDetailLabel,
             infoRow("会话令牌", tokenPath),
             infoRow("文件权限", "0600 · 仅当前用户可读"),
             infoRow("传输", "HTTPS / WSS 中继；WebSocket 一次性 ticket 子协议"),
