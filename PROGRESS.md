@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:29 CST
+> **最后更新：** 2026-12-24 19:31 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:47 控制请求设备签名校验 + 白名单/风险策略接入
+
+- `/api/things/invoke` 在非 dev 档强制要求 `X-WarpMesh-Device / Timestamp / Nonce / Signature`（Ed25519，签名覆盖 method + path + body SHA256 + timestamp + nonce，±120s 窗口 + 3 分钟 nonce 防重放）；dev 档仍保持账密调试路径。
+- 通过 `trust.Evaluator` 接入：白名单强制、控制会话 TTL、`confirm` 需要生物识别 step-up、`sensitive` 需要生物识别+高风险密保+approver scope；失败返回 403 与可解释 reasons。
+- `TestDeviceSignatureAndHardenedWhitelist` 通过（hardened 下无签名 401、有效签名通过认证、nonce 重放 401）；已部署 VPS，dev 档 `/api/things/invoke pc.fetch_url` 仍返回 ok。
 
 ### 2026-12-24 19:42 控制设备白名单注册/审批/撤销 API
 

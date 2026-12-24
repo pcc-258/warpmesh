@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"time"
 
@@ -74,9 +75,19 @@ func (s *Server) handleThingInvoke(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return
 	}
+	rawBody, rerr := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if rerr != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "read request body"})
+		return
+	}
+	settings := s.currentSecuritySettings()
+	dev, status, verr := s.verifyControlRequest(r, rawBody, settings)
+	if verr != nil {
+		writeJSON(w, status, map[string]any{"error": verr.Error()})
+		return
+	}
 	var req things.InvokeRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	if err := dec.Decode(&req); err != nil {
+	if err := json.Unmarshal(rawBody, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid invoke request"})
 		return
 	}
@@ -101,6 +112,10 @@ func (s *Server) handleThingInvoke(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.canAccessDevice(actor, thing.GatewayID) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "device not granted"})
+		return
+	}
+	if status, reasons, eerr := s.evaluateControlAction(dev, actor, req.Capability, thingRisk(thing, req.Capability), settings, time.Now()); eerr != nil {
+		writeJSON(w, status, map[string]any{"error": eerr.Error(), "reasons": reasons})
 		return
 	}
 	conn := s.getNode(thing.GatewayID)
@@ -150,4 +165,16 @@ func boolString(v bool) string {
 		return "true"
 	}
 	return "false"
+}
+
+func thingRisk(t things.Thing, capability string) things.Risk {
+	for _, c := range t.Capabilities {
+		if c.Name == capability {
+			if c.Risk == "" {
+				return things.RiskSafe
+			}
+			return c.Risk
+		}
+	}
+	return things.RiskSafe
 }

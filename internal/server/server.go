@@ -192,6 +192,8 @@ type Server struct {
 	security          *trust.Settings
 	securityDevicesMu sync.Mutex
 	controlDevices    map[string]trust.ControlDevice
+	deviceNonceMu     sync.Mutex
+	deviceNonces      map[string]time.Time
 	thingsReg         *things.Registry
 	thingMu           sync.Mutex
 	thingWaiters      map[string]chan protocol.Message
