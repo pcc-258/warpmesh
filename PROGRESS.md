@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 16:11 CST
+> **最后更新：** 2026-12-24 16:23 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,14 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 16:23 WebRTC H264 视频轨已跑通 RTP 收帧
+
+- macOS 路径：ScreenCaptureKit helper 新增 `--format raw`，输出本机 24fps BGRA 原始帧（1280×816，4.18MB/帧）；Node 将原始帧通过 stdin 管道送入 ffmpeg `h264_videotoolbox` 硬件编码，输出 Annex-B（带 AUD），Node 按 AUD 切分 access unit 写入 Pion `TrackLocalStaticSample`。
+- 修复 pipeline 生命周期：startWebRTCVideoMac 阻塞到 ctx.Done 再清理，避免 goroutine 刚启动就被 defer kill。
+- Go Pion 探针（H264 recvonly offer）实测：`answer set` → ICE connected → `mime=video/H264 rtp_packets=1392 payload_bytes=1424268 marker_seen=true`；Node 日志 sample #1/#120/#240 持续输出，keyframe 正常。
+- WebRTC 路径不与 JPEG 混用：视频轨走 SRTP/RTP H264；JPEG 仅作为旧客户端/回退保留。
+- 下一步：Flutter/原生客户端接入 WebRTC 视频渲染（Flutter 用 flutter_webrtc），并清理旧 JPEG 默认入口。
 
 ### 2026-12-24 16:11 WebRTC H264 视频轨起步（进行中）
 

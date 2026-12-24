@@ -15,11 +15,34 @@ final class CaptureOutput: NSObject, SCStreamOutput {
     var targetFPS: Double = 30
     var lastEmit: CFTimeInterval = 0
     var frames = 0
+    let rawMode: Bool
 
-    init(quality: Double) { self.quality = quality }
+    init(quality: Double, rawMode: Bool = false) { self.quality = quality; self.rawMode = rawMode }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, sampleBuffer.isValid, let pixelBuffer = sampleBuffer.imageBuffer else { return }
+        if rawMode {
+            let w = CVPixelBufferGetWidth(pixelBuffer)
+            let h = CVPixelBufferGetHeight(pixelBuffer)
+            let rowBytes = CVPixelBufferGetBytesPerRow(pixelBuffer)
+            CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+            guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { return }
+            var packed = Data(count: w * h * 4)
+            packed.withUnsafeMutableBytes { (dstRaw: UnsafeMutableRawBufferPointer) in
+                guard let dst = dstRaw.baseAddress else { return }
+                for y in 0..<h {
+                    memcpy(dst.advanced(by: y * w * 4), base.advanced(by: y * rowBytes), w * 4)
+                }
+            }
+            writeLock.lock(); defer { writeLock.unlock() }
+            var length = UInt32(w * h * 4).bigEndian
+            let out = FileHandle.standardOutput
+            out.write(Data(bytes: &length, count: 4))
+            out.write(packed)
+            frames += 1
+            return
+        }
         let ci = CIImage(cvPixelBuffer: pixelBuffer)
         let now = CACurrentMediaTime()
         writeLock.lock()
@@ -58,6 +81,7 @@ var fps = 30
 var width = 1440
 var quality = 0.72
 var initialScale = 1.0
+var outputFormat = "jpeg"
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
     let a = args.removeFirst()
@@ -65,9 +89,10 @@ while !args.isEmpty {
     else if a == "--width", let v = args.first, let n = Int(v) { width = max(320, min(3840, n)); args.removeFirst() }
     else if a == "--quality", let v = args.first, let d = Double(v) { quality = max(0.2, min(0.95, d)); args.removeFirst() }
     else if a == "--scale", let v = args.first, let d = Double(v) { initialScale = max(0.2, min(1.0, d)); args.removeFirst() }
+    else if a == "--format", let v = args.first { outputFormat = v.lowercased(); args.removeFirst() }
 }
 
-let cap = CaptureOutput(quality: quality)
+let cap = CaptureOutput(quality: quality, rawMode: outputFormat == "raw")
 cap.scale = initialScale
 cap.targetFPS = Double(fps)
 
@@ -90,7 +115,11 @@ Task {
     do {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first else { fail("no display available") }
-        let height = Int(CGFloat(width) * CGFloat(display.height) / CGFloat(display.width))
+        var height = Int(CGFloat(width) * CGFloat(display.height) / CGFloat(display.width))
+        if outputFormat == "raw" {
+            width = (width / 16) * 16
+            height = (height / 16) * 16
+        }
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let config = SCStreamConfiguration()
         config.width = width

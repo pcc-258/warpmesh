@@ -446,6 +446,7 @@ func (a *Node) handleScreenMediaOffer(msg protocol.Message) {
 			_ = a.sendScreenMediaError(msg.SessionID, "add H264 video track: "+aerr.Error())
 		} else {
 			pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+				log.Printf("[node] screen-media %s: peer connection state %s", msg.SessionID, state)
 				if state == webrtc.PeerConnectionStateConnected {
 					ctx, cancel := context.WithCancel(context.Background())
 					a.mu.Lock()
