@@ -75,6 +75,7 @@ func main() {
 	videoBitrate := flag.Int("video-bitrate", envInt("WARPMESH_NODE_VIDEO_BITRATE", 6000000), "WebRTC H264 video bitrate in bits/sec")
 	videoDevice := flag.String("video-device", envOr("WARPMESH_NODE_VIDEO_DEVICE", ""), "screen capture device for WebRTC H264 (macOS avfoundation device, Linux X display)")
 	videoDeviceSize := flag.String("video-device-size", envOr("WARPMESH_NODE_VIDEO_DEVICE_SIZE", ""), "capture size for Linux x11grab")
+	dshPort := flag.Int("dsh-port", envInt("WARPMESH_NODE_DSH_PORT", 0), "local DSH Web GUI port to expose through the relay proxy")
 	inputHelper := flag.String("input-helper", envOr("WARPMESH_NODE_INPUT_HELPER", ""), "path to the platform input injection helper")
 	flag.Parse()
 
@@ -131,6 +132,7 @@ func main() {
 		VideoBitrate:    *videoBitrate,
 		VideoDevice:     *videoDevice,
 		VideoDeviceSize: *videoDeviceSize,
+		DshPort:         *dshPort,
 		InputHelper:     *inputHelper,
 		VNCPort:         *vncPort,
 		UIPort:          *uiPort,

@@ -193,6 +193,17 @@ func (s *Server) routeNodeMessage(deviceID string, msg protocol.Message) {
 		if msg.UpdateService != "" {
 			_ = s.reg.SetUpdateService(deviceID, msg.UpdateService)
 		}
+	case protocol.TypeDshResponse:
+		s.dshMu.Lock()
+		ch := s.dshWaiters[msg.SessionID]
+		s.dshMu.Unlock()
+		if ch != nil {
+			select {
+			case ch <- msg:
+			default:
+			}
+		}
+		return
 	case protocol.TypePong:
 		return
 	case protocol.TypeNodeUpdateState:

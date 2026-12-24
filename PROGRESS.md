@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 18:28 CST
+> **最后更新：** 2026-12-24 18:33 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 18:33 DSH Web GUI 反向代理（relay 端到端）
+
+- 新增协议类型 `dsh:request` / `dsh:response`；Server 新增 `/dsh/<deviceID>/<path>?token=...`（复用 cookie/Bearer/query token 鉴权 + `canAccessDevice`），经节点 WS 通道转发到节点本机 `127.0.0.1:<dsh-port>`。
+- Node 新增 `-dsh-port` / `WARPMESH_NODE_DSH_PORT`，capability `dshWeb=true`；Mac 节点已配置 `-dsh-port=49269` 并重启；Server 已重新部署。
+- 端到端验证：`/api/devices` 显示 MacBook `dshWeb True`；`/dsh/dev-.../` 返回 `X-Warpmesh-Proxy: dsh`，成功拿到 DSH 本机响应（DSH 自身返回 `dsh web authentication required` 401，说明代理链路与 DSH 鉴权边界均正常；浏览器端需携带 DSH 的 auth URL/cookie）。
 
 ### 2026-12-24 18:29 原生远程桌面改为沉浸式直控
 

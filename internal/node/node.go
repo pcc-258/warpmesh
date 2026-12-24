@@ -52,6 +52,7 @@ type Config struct {
 	VideoBitrate    int
 	VideoDevice     string
 	VideoDeviceSize string
+	DshPort         int
 	InputHelper     string
 	VNCPort         int
 	UIPort          int
@@ -566,6 +567,8 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		return a.handleBrowserOpen(msg)
 	case protocol.TypeMediaPlay:
 		return a.handleMediaPlay(msg)
+	case protocol.TypeDshRequest:
+		safeGo("dsh proxy", func() { a.handleDshRequest(msg) })
 	case protocol.TypeScreenMediaStart:
 		return a.handleScreenMediaStart(msg)
 	case protocol.TypeScreenMediaDisplays:
