@@ -276,14 +276,15 @@ func (a *Node) startWebRTCVideoMac(ctx context.Context, sessionID string, track 
 		}
 	}()
 	go func() {
-		if err := pumpH264Units(ctx, encOut, track, fps); err != nil && ctx.Err() == nil {
-			log.Printf("[webrtc-video] ffmpeg output ended: %v stderr=%s", err, strings.TrimSpace(encErr.String()))
+		pumpH264Units(ctx, encOut, track, fps)
+		if ctx.Err() == nil {
+			log.Printf("[webrtc-video] ffmpeg output ended stderr=%s", strings.TrimSpace(encErr.String()))
 		}
 	}()
 	<-ctx.Done()
 }
 
-func pumpH264Units(ctx context.Context, r io.Reader, track *webrtc.TrackLocalStaticSample, fps int) error {
+func pumpH264Units(ctx context.Context, r io.Reader, track *webrtc.TrackLocalStaticSample, fps int) {
 	buf := make([]byte, 256*1024)
 	pending := make([]byte, 0, 512*1024)
 	duration := time.Second / time.Duration(max(fps, 1))
