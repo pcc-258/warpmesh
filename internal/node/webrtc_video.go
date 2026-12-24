@@ -322,7 +322,10 @@ func pumpH264Units(ctx context.Context, r io.Reader, track *webrtc.TrackLocalSta
 			if first := nextAUD(pending, 0); first >= 0 {
 				emit(pending[first:])
 			}
-			return err
+			if ctx.Err() == nil {
+				log.Printf("[webrtc-video] encoder stream ended: %v", err)
+			}
+			return
 		}
 	}
 }
