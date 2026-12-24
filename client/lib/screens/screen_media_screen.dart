@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_controller.dart';
@@ -69,7 +70,7 @@ class _ScreenMediaScreenState extends State<ScreenMediaScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final frame = _client.frame;
+    final renderer = _client.renderer;
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -86,7 +87,7 @@ class _ScreenMediaScreenState extends State<ScreenMediaScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    '远程桌面 · 原型',
+                    'WebRTC · H.264 硬件编码',
                     style: TextStyle(
                       fontSize: 11,
                       color: scheme.onSurfaceVariant,
@@ -104,9 +105,7 @@ class _ScreenMediaScreenState extends State<ScreenMediaScreen> {
             child: Center(
               child: SoftBadge(
                 label: _client.connected
-                    ? (_client.frameCount > 0
-                          ? '已连接 · ${_client.frameCount} 帧'
-                          : '已连接')
+                    ? (_client.videoReady ? 'WebRTC · H264 直播' : '已连接 · 等待视频')
                     : (_client.connecting ? '连接中' : '未连接'),
                 icon: _client.connected
                     ? Icons.desktop_windows_rounded
@@ -170,7 +169,7 @@ class _ScreenMediaScreenState extends State<ScreenMediaScreen> {
                               button: 0,
                               mode: 'move',
                             ),
-                            child: frame == null
+                            child: renderer == null || !_client.videoReady
                                 ? Center(
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
@@ -181,7 +180,7 @@ class _ScreenMediaScreenState extends State<ScreenMediaScreen> {
                                         const SizedBox(height: 14),
                                         Text(
                                           _client.connected
-                                              ? '等待第一帧画面…'
+                                              ? '正在协商 WebRTC H.264 视频…'
                                               : (_client.connecting
                                                     ? '正在连接…'
                                                     : '尚未连接'),
@@ -201,10 +200,10 @@ class _ScreenMediaScreenState extends State<ScreenMediaScreen> {
                                       ],
                                     ),
                                   )
-                                : Image.memory(
-                                    frame,
-                                    fit: BoxFit.fill,
-                                    gaplessPlayback: true,
+                                : RTCVideoView(
+                                    renderer,
+                                    objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+                                    mirror: false,
                                   ),
                           ),
                         );

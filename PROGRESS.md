@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 16:23 CST
+> **最后更新：** 2026-12-24 16:26 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 16:27 Flutter 客户端接入 WebRTC H264 渲染（v1.1.0 构建中）
+
+- 重写 `client/lib/core/screen_media_client.dart`：`/ws/screen-media` 信令交换 SDP/ICE；`flutter_webrtc` 创建 RTCPeerConnection，添加 recvonly video transceiver，接收节点 Pion H264 视频轨；`RTCVideoRenderer/RTCVideoView` 渲染；输入仍走 E2EE WebSocket（pointer/text/key/scroll）。
+- 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
+- 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
+- 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
 
 ### 2026-12-24 16:23 WebRTC H264 视频轨已跑通 RTP 收帧
 
