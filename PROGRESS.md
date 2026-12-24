@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:31 CST
+> **最后更新：** 2026-12-24 19:36 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:36 Step-up 审批票据 API
+
+- 新增 `POST /api/security/step-up/request`（Agent 描述 thingId/capability/args → 计算 argsHash 与 stepUpId）与 `POST /api/security/step-up/approve`（非 dev 档要求 approver 设备的 Ed25519 签名，签发 StepUpTicket：绑定 device/session/capability/argsHash，TTL ≤ StepUpMaxAgeSeconds，可选 questionsPassed）。
+- `/api/things/invoke` 支持 `stepUpId`；`takeStepUpTicket` 校验绑定并立即作废原票（返回可用副本给 Evaluator），防止票据重放；确认/敏感动作现在可在签名设备审批后通过策略检查。
+- `TestStepUpApprovalBoundToSignedInvoke` 通过（approve 200、带票 invoke 不再 403、重放同票 403；同时覆盖签名/nonce）。已部署 VPS。
 
 ### 2026-12-24 19:47 控制请求设备签名校验 + 白名单/风险策略接入
 

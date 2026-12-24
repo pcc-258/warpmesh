@@ -109,6 +109,7 @@ type InvokeRequest struct {
 	Args       map[string]any `json:"args,omitempty"`
 	Actor      string         `json:"actor,omitempty"`
 	ConsentID  string         `json:"consentId,omitempty"`
+	StepUpID   string         `json:"stepUpId,omitempty"`
 	TimeoutMS  int            `json:"timeoutMs,omitempty"`
 }
 

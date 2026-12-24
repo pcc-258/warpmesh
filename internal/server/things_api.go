@@ -10,6 +10,7 @@ import (
 
 	"github.com/pcc-258/warpmesh/internal/protocol"
 	"github.com/pcc-258/warpmesh/internal/things"
+	"github.com/pcc-258/warpmesh/internal/trust"
 )
 
 func (s *Server) handleThings(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +115,12 @@ func (s *Server) handleThingInvoke(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "device not granted"})
 		return
 	}
-	if status, reasons, eerr := s.evaluateControlAction(dev, actor, req.Capability, thingRisk(thing, req.Capability), settings, time.Now()); eerr != nil {
+	argsHash := things.ArgsHash(req.Capability, req.Args)
+	var ticket *trust.StepUpTicket
+	if req.StepUpID != "" {
+		ticket = s.takeStepUpTicket(req.StepUpID, dev, req.Capability, argsHash)
+	}
+	if status, reasons, eerr := s.evaluateControlAction(dev, actor, req.Capability, thingRisk(thing, req.Capability), settings, argsHash, ticket, time.Now()); eerr != nil {
 		writeJSON(w, status, map[string]any{"error": eerr.Error(), "reasons": reasons})
 		return
 	}

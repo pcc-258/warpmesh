@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -101,7 +102,7 @@ func (s *Server) verifyControlRequest(r *http.Request, body []byte, settings tru
 
 // evaluateControlAction applies trust.Evaluator to a Thing capability call.
 // It returns an HTTP status and explainable reasons when the call is blocked.
-func (s *Server) evaluateControlAction(dev *trust.ControlDevice, actor, capability string, risk things.Risk, settings trust.Settings, now time.Time) (int, []string, error) {
+func (s *Server) evaluateControlAction(dev *trust.ControlDevice, actor, capability string, risk things.Risk, settings trust.Settings, argsHash string, ticket *trust.StepUpTicket, now time.Time) (int, []string, error) {
 	if settings.Profile == trust.ProfileDev {
 		return 0, nil, nil
 	}
@@ -116,7 +117,7 @@ func (s *Server) evaluateControlAction(dev *trust.ControlDevice, actor, capabili
 	if dev != nil {
 		sess = trust.Session{ID: "device:" + dev.ID, Principal: actor, DeviceID: dev.ID, Assurance: trust.AssuranceDeviceBound, Control: true, IssuedAt: now, ExpiresAt: now.Add(time.Duration(settings.ControlSessionTTLSeconds) * time.Second)}
 	}
-	dec := trust.NewEvaluator(settings).Evaluate(now, sess, dev, action, capability, "", nil, 0)
+	dec := trust.NewEvaluator(settings).Evaluate(now, sess, dev, action, capability, argsHash, ticket, 0)
 	if !dec.Allow {
 		reasons := append([]string{}, dec.Reasons...)
 		if len(dec.Need) > 0 {
@@ -125,4 +126,8 @@ func (s *Server) evaluateControlAction(dev *trust.ControlDevice, actor, capabili
 		return http.StatusForbidden, reasons, errors.New("control action requires stronger verification")
 	}
 	return 0, nil, nil
+}
+
+func readAllLimit(r *http.Request, max int64) ([]byte, error) {
+	return io.ReadAll(io.LimitReader(r.Body, max))
 }

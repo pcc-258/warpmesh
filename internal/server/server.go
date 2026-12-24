@@ -194,6 +194,8 @@ type Server struct {
 	controlDevices    map[string]trust.ControlDevice
 	deviceNonceMu     sync.Mutex
 	deviceNonces      map[string]time.Time
+	stepUpMu          sync.Mutex
+	stepUpTickets     map[string]*trust.StepUpTicket
 	thingsReg         *things.Registry
 	thingMu           sync.Mutex
 	thingWaiters      map[string]chan protocol.Message
@@ -347,6 +349,8 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/security/settings", s.handleSecuritySettings)
 	mux.HandleFunc("/api/security/devices", s.handleSecurityDevices)
 	mux.HandleFunc("/api/security/devices/", s.handleSecurityDeviceAction)
+	mux.HandleFunc("/api/security/step-up/request", s.handleStepUpRequest)
+	mux.HandleFunc("/api/security/step-up/approve", s.handleStepUpApprove)
 	mux.HandleFunc("/dsh/", s.handleDshProxy)
 	if includeNode {
 		mux.HandleFunc("/api/node-rtc-config", s.handleNodeRTCConfig)
