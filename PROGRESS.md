@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:37 CST
+> **最后更新：** 2026-12-24 19:56 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:53 WebAuthn / Passkey 后端接口
+
+- 引入 `github.com/go-webauthn/webauthn v0.18.2`，新增 `/api/auth/passkey/register/options|verify` 与 `/api/auth/passkey/login/options|verify`；RPID/RPOrigins 按请求 Host/TLS 生成；注册需 admin 角色，凭据持久化 `dataDir/webauthn.json` 0600；登录验证成功签发与账密登录相同的 session token + cookie，并写 audit login.ok.passkey。
+- `TestPasskeyOptionsFlow` 通过；VPS 实测 register options 返回 sessionId、rp=warpmesh.duckdns.org、challenge_len=43；未注册时 login options 返回 400 no passkey registered。
+- 依赖经 `go mod tidy` 更新（新增 go-webauthn 及间接依赖）。
 
 ### 2026-12-24 19:40 恢复码 + 本地 break-glass CLI
 

@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/gorilla/websocket"
 	"github.com/pcc-258/warpmesh/internal/protocol"
 	"github.com/pcc-258/warpmesh/internal/things"
@@ -194,6 +195,8 @@ type Server struct {
 	controlDevices    map[string]trust.ControlDevice
 	deviceNonceMu     sync.Mutex
 	deviceNonces      map[string]time.Time
+	waMu              sync.Mutex
+	waSessions        map[string]webauthn.SessionData
 	stepUpMu          sync.Mutex
 	stepUpTickets     map[string]*trust.StepUpTicket
 	thingsReg         *things.Registry
@@ -351,6 +354,10 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/security/devices/", s.handleSecurityDeviceAction)
 	mux.HandleFunc("/api/security/step-up/request", s.handleStepUpRequest)
 	mux.HandleFunc("/api/security/step-up/approve", s.handleStepUpApprove)
+	mux.HandleFunc("/api/auth/passkey/register/options", s.handlePasskeyRegisterOptions)
+	mux.HandleFunc("/api/auth/passkey/register/verify", s.handlePasskeyRegisterVerify)
+	mux.HandleFunc("/api/auth/passkey/login/options", s.handlePasskeyLoginOptions)
+	mux.HandleFunc("/api/auth/passkey/login/verify", s.handlePasskeyLoginVerify)
 	mux.HandleFunc("/dsh/", s.handleDshProxy)
 	if includeNode {
 		mux.HandleFunc("/api/node-rtc-config", s.handleNodeRTCConfig)
