@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 11:50 CST
+> **最后更新：** 2026-12-24 14:40 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,17 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-24 14:38 阿里云安全组放行 TURN + 凭证保存 Keychain
+
+- 用户提供阿里云主账号 AccessKey；已保存到本机登录 Keychain：service `warpmesh-aliyun-ecs`，account 为 AccessKey ID，可用 `security find-generic-password -s warpmesh-aliyun-ecs -w` 读取；本地非敏感索引 `~/.config/warpmesh/aliyun-ecs.txt`。
+- 通过阿里云 ECS API 查到实例 `i-wz9gkj1x87e8habhjbwj`（cn-shenzhen）安全组 `sg-wz935xvdu1hpgglaz2ws`，用 `AuthorizeSecurityGroup` 添加入方向规则：
+  - UDP 3478/3478
+  - TCP 3478/3478
+  - TCP 5349/5349
+  - UDP 49160/49200
+- 从 Mac 实测：UDP 3478 STUN 返回 92 字节；TCP 3478 与 TCP 5349 均连接成功；`/api/rtc-config` 返回 turn/turns 三条 URL 且带临时凭据。coturn 中继链路放行完成。
+- 注意实例公网带宽为 3 Mbps（PayByBandwidth），远程桌面实际吞吐上限约 0.375 MB/s。
 
 ### 2026-12-24 11:55 远程桌面设置简化：默认自动模式
 
