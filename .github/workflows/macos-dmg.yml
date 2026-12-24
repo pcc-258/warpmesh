@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   dmg:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +26,6 @@ jobs:
           gh release download "$TAG" -R "${{ github.repository }}" -n WarpMesh-macOS-arm64.zip -D build
           mkdir -p stage
           ditto -x -k build/WarpMesh-macOS-arm64.zip stage
-          ls -la stage | head
       - name: Create DMG
         run: |
           set -euo pipefail
