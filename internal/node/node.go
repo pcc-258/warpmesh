@@ -54,6 +54,9 @@ type Config struct {
 	VideoDevice     string
 	VideoDeviceSize string
 	DshPort         int
+	OpenWRTURL      string
+	OpenWRTUser     string
+	OpenWRTPassword string
 	InputHelper     string
 	VNCPort         int
 	UIPort          int

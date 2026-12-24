@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:23 CST
+> **最后更新：** 2026-12-24 19:25 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:30 OpenWrt router adapter
+
+- `internal/things/openwrt.go`：OpenWrt ubus JSON-RPC HTTP adapter（登录 session、system.info、network.interface.dump、network.wireless.status、system.reboot），能力 `router.info` / `router.wan_status` / `router.wifi_status`（safe）、`router.reboot`（confirm）；凭据支持 SecretRef resolver 或配置回退。
+- `openwrt_test.go` 用 fake ubus server 验证 login/session 传播、三路状态读取与 reboot。
+- Node 新增可选 flags `-openwrt-url` / `-openwrt-user` / `-openwrt-password`（env `WARPMESH_NODE_OPENWRT_*`）；配置后自动注册 adapter 与 `router` thing，供总控 Agent 通过 `/api/things` 发现。
 
 ### 2026-12-24 19:23 Security Settings API 上线（dev 默认）
 

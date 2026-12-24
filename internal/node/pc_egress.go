@@ -143,6 +143,19 @@ func (a *Node) initThingsGateway() {
 		log.Printf("[things] register pc-egress: %v", err)
 		return
 	}
+	if a.cfg.OpenWRTURL != "" {
+		owrt := things.OpenWRTAdapter{GatewayID: a.cfg.DeviceID}
+		if err := gw.RegisterAdapter(owrt); err != nil {
+			log.Printf("[things] openwrt adapter: %v", err)
+		} else {
+			rid := things.ID(a.cfg.DeviceID + ":openwrt")
+			_, rerr := gw.Register(context.Background(), owrt, things.Thing{ID: rid, Kind: things.KindRouter, Name: "OpenWrt Router"},
+				things.PairRequest{Discovered: things.DiscoveredThing{Kind: things.KindRouter, Name: "OpenWrt Router", Address: a.cfg.OpenWRTURL, Protocol: "ubus"}, Config: map[string]any{"username": a.cfg.OpenWRTUser, "password": a.cfg.OpenWRTPassword}})
+			if rerr != nil {
+				log.Printf("[things] register openwrt: %v", rerr)
+			}
+		}
+	}
 	a.things = gw
 }
 

@@ -76,6 +76,9 @@ func main() {
 	videoDevice := flag.String("video-device", envOr("WARPMESH_NODE_VIDEO_DEVICE", ""), "screen capture device for WebRTC H264 (macOS avfoundation device, Linux X display)")
 	videoDeviceSize := flag.String("video-device-size", envOr("WARPMESH_NODE_VIDEO_DEVICE_SIZE", ""), "capture size for Linux x11grab")
 	dshPort := flag.Int("dsh-port", envInt("WARPMESH_NODE_DSH_PORT", 0), "local DSH Web GUI port to expose through the relay proxy")
+	openwrtURL := flag.String("openwrt-url", envOr("WARPMESH_NODE_OPENWRT_URL", ""), "optional OpenWrt router ubus base URL to register as a router thing")
+	openwrtUser := flag.String("openwrt-user", envOr("WARPMESH_NODE_OPENWRT_USER", "root"), "OpenWrt ubus username")
+	openwrtPassword := flag.String("openwrt-password", envOr("WARPMESH_NODE_OPENWRT_PASSWORD", ""), "OpenWrt ubus password (prefer secret store)")
 	inputHelper := flag.String("input-helper", envOr("WARPMESH_NODE_INPUT_HELPER", ""), "path to the platform input injection helper")
 	flag.Parse()
 
@@ -133,6 +136,9 @@ func main() {
 		VideoDevice:     *videoDevice,
 		VideoDeviceSize: *videoDeviceSize,
 		DshPort:         *dshPort,
+		OpenWRTURL:      *openwrtURL,
+		OpenWRTUser:     *openwrtUser,
+		OpenWRTPassword: *openwrtPassword,
 		InputHelper:     *inputHelper,
 		VNCPort:         *vncPort,
 		UIPort:          *uiPort,
