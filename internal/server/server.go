@@ -23,6 +23,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/pcc-258/warpmesh/internal/protocol"
 	"github.com/pcc-258/warpmesh/internal/things"
+	"github.com/pcc-258/warpmesh/internal/trust"
 )
 
 // Config controls the relay server.
@@ -187,6 +188,8 @@ type Server struct {
 	// goroutine, and httptest.Server.Close does not wait for hijacked
 	// connections, so Close must drain them before closing the database.
 	wsWG         sync.WaitGroup
+	securityMu   sync.Mutex
+	security     *trust.Settings
 	thingsReg    *things.Registry
 	thingMu      sync.Mutex
 	thingWaiters map[string]chan protocol.Message
@@ -337,6 +340,7 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/rtc-config", s.handleRTCConfig)
 	mux.HandleFunc("/api/things", s.handleThings)
 	mux.HandleFunc("/api/things/invoke", s.handleThingInvoke)
+	mux.HandleFunc("/api/security/settings", s.handleSecuritySettings)
 	mux.HandleFunc("/dsh/", s.handleDshProxy)
 	if includeNode {
 		mux.HandleFunc("/api/node-rtc-config", s.handleNodeRTCConfig)

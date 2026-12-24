@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:20 CST
+> **最后更新：** 2026-12-24 19:23 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,11 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:23 Security Settings API 上线（dev 默认）
+
+- 新增 `GET/PATCH /api/security/settings`：默认 `dev` profile（devWarning=true、whitelist=off），配置持久化 `dataDir/security.json` 0600；PATCH 需 admin 角色、profile 变更需 `confirm=true`；`trust.CanChangeProfile` 阻止远端从 hardened 降级到 dev（返回 403）；审计 `security.settings.update`。
+- 已部署 VPS 并实测：`profile= dev devWarning= True whitelist= off`；新增 `TestSecuritySettingsProfileRatchet` 通过（默认 dev、无 confirm 400、升级 hardened 200、远端降级 403）。
 
 ### 2026-12-24 19:30 VPS 运行时恢复 + Things API/Gateway 端到端验证 + DMG 发布
 
