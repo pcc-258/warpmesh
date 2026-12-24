@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 18:42 CST
+> **最后更新：** 2026-12-24 18:44 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:15 自适应安全加固设计 + trust 策略包
+
+- 新增 `internal/trust`：dev / balanced / hardened 三档可配置安全策略、控制设备白名单、设备绑定会话 assurance、生物识别/密保问题 step-up ticket（绑定 argsHash）、风险评分与 hard-deny 信号、安全配置降级棘轮（远端不可把 hardened 降回 dev）；`go test ./internal/trust` 通过。
+- 新增 `docs/security-hardening.md`：结合个人多设备/VPS 开发场景，设计 passkey/WebAuthn、Secure Enclave/Android Keystore 设备签名白名单、手机审批 + 生物识别、密保问题仅用于高风险/恢复、行为风控阈值与响应阶梯、恢复码/本地 break-glass 防锁死、Control Agent 与 owner 权限隔离、数据模型/API/分阶段落地。
+- 开发阶段默认 `dev` 关闭强制，后续可逐项开启；`CanChangeProfile` 保证升级容易、降级只能本地 break-glass。
 
 ### 2026-12-24 19:00 Control Agent + Things 扩展点设计落地
 
