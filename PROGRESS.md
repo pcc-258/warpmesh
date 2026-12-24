@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 18:44 CST
+> **最后更新：** 2026-12-24 19:20 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,14 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:30 VPS 运行时恢复 + Things API/Gateway 端到端验证 + DMG 发布
+
+- VPS 巡检发现 `/opt/warpmesh`、systemd、coturn、`/etc/warpmesh.env` 及认证数据丢失；已从仓库重建并恢复：`warpmesh.service`、自动 Let's Encrypt 证书（HTTP-01，端口 80/443 + 安全组）、web 静态站、`/downloads`（APK/DMG/mac zip/win zip）、coturn 配置（640 root:turnserver）、UFW 与 Aliyun 安全组端口 80/443/18443/3478/5349/49160-49200。
+- Mac 节点重新 enroll：新设备 ID `dev-047abfd7fd9be653`；重启后恢复 WebRTC/DSH/Things 能力。
+- 新增 relay `/api/things`（GET/POST，按 canAccessDevice 过滤）与 `/api/things/invoke`（路由 `thing:invoke` 到 gateway，等待 `thing:result`）；Node 内置 `pc-egress` adapter（`pc.fetch_url`）；节点上线发送 `things:inventory`。
+- 端到端验证：`/api/things` 返回 `dev-047abfd7fd9be653:pc-egress`；`/api/things/invoke pc.fetch_url https://example.com` 返回 `ok=True status=200 title=Example Domain bytes=577`。
+- macOS DMG workflow run 51568811275 成功，`WarpMesh-macOS-arm64.dmg` 已附 Release `v1.1.0` 并上传 VPS downloads；feat/workbench CI run 51571626979 全绿（main 同 commit 因 macOS runner 被取消，需重跑确认）。
 
 ### 2026-12-24 19:15 自适应安全加固设计 + trust 策略包
 
