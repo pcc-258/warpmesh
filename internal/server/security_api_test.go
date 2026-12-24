@@ -47,7 +47,7 @@ func TestSecuritySettingsProfileRatchet(t *testing.T) {
 	if r, out := call(http.MethodGet, ""); r.StatusCode != 200 || out["devWarning"] != true {
 		t.Fatalf("default settings: %d %+v", r.StatusCode, out)
 	}
-	var hardened trust.Settings = trust.DefaultSettings(trust.ProfileHardened)
+	hardened := trust.DefaultSettings(trust.ProfileHardened)
 	body, _ := json.Marshal(map[string]any{"settings": hardened})
 	if r, _ := call(http.MethodPatch, string(body)); r.StatusCode != http.StatusBadRequest {
 		t.Fatalf("profile change without confirm: %d", r.StatusCode)
@@ -56,7 +56,7 @@ func TestSecuritySettingsProfileRatchet(t *testing.T) {
 	if r, out := call(http.MethodPatch, string(body)); r.StatusCode != 200 || out["devWarning"] != false {
 		t.Fatalf("hardening failed: %d %+v", r.StatusCode, out)
 	}
-	var dev trust.Settings = trust.DefaultSettings(trust.ProfileDev)
+	dev := trust.DefaultSettings(trust.ProfileDev)
 	body, _ = json.Marshal(map[string]any{"settings": dev, "confirm": true})
 	if r, _ := call(http.MethodPatch, string(body)); r.StatusCode != http.StatusForbidden {
 		t.Fatalf("remote downgrade must be forbidden: %d", r.StatusCode)

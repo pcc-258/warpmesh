@@ -142,9 +142,10 @@ func (s *httpJSONSession) Invoke(ctx context.Context, capability string, args ma
 	if method != http.MethodGet && method != http.MethodDelete {
 		payload := remaining
 		if action.Body != "" {
-			if strings.TrimSpace(action.Body) == "{{args}}" {
+			switch {
+			case strings.TrimSpace(action.Body) == "{{args}}":
 				payload = remaining
-			} else if strings.Contains(action.Body, "{{args}}") {
+			case strings.Contains(action.Body, "{{args}}"):
 				merged := map[string]any{}
 				if json.Unmarshal([]byte(action.Body), &merged) == nil {
 					for k, v := range remaining {
@@ -154,7 +155,7 @@ func (s *httpJSONSession) Invoke(ctx context.Context, capability string, args ma
 				} else {
 					return nil, errors.New("httpjson: invalid body template")
 				}
-			} else {
+			default:
 				raw := []byte(action.Body)
 				body = bytes.NewReader(raw)
 				payload = nil

@@ -91,7 +91,7 @@ func (s *Server) handleStepUpApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if settings.Profile != trust.ProfileDev {
-		if dev == nil || dev.Status != trust.DeviceTrusted || !(dev.HasScope("approver") || dev.HasScope("owner-control")) {
+		if dev == nil || dev.Status != trust.DeviceTrusted || (!dev.HasScope("approver") && !dev.HasScope("owner-control")) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "approver device is not trusted"})
 			return
 		}
