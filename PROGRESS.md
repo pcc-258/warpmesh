@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-23 19:46 CST
+> **最后更新：** 2026-12-24 10:59 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,14 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-23 19:50 / 12-24 11:00 图标柔化：奶油薄荷底 + 青绿圆润狐狸
+
+- 针对“风格不统一、太硬”调整：去掉方角气泡环与纯黑尖锐线条；改为统一圆润几何造型。
+- 新配色：奶油薄荷渐变圆角底、柔和青绿 `#23443F`、奶油白 `#FFF6E9`、蜜桃粉内耳、珊瑚鼻与腮红；背景有淡鼠尾草光晕。
+- 狐狸：圆角三角形耳朵、圆润脸颊、奶油色杏眼 + 瞳孔高光、圆鼻与微笑嘴线；16px 仍保持轮廓识别。
+- 已替换原生 Mac AppIcon、Flutter 各平台图标资产；Flutter Web 重新构建并部署，部署时保留 `downloads/`（APK 下载 200），`/icons/Icon-512.png` 200。
+- Android APK 需再次构建后生效；下次构建会使用同一固定签名密钥。
 
 ### 2026-12-23 19:45 收尾：coturn、原生账户管理、Android 签名发布、W6 起步
 
