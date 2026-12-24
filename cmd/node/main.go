@@ -79,6 +79,10 @@ func main() {
 	openwrtURL := flag.String("openwrt-url", envOr("WARPMESH_NODE_OPENWRT_URL", ""), "optional OpenWrt router ubus base URL to register as a router thing")
 	openwrtUser := flag.String("openwrt-user", envOr("WARPMESH_NODE_OPENWRT_USER", "root"), "OpenWrt ubus username")
 	openwrtPassword := flag.String("openwrt-password", envOr("WARPMESH_NODE_OPENWRT_PASSWORD", ""), "OpenWrt ubus password (prefer secret store)")
+	matterURL := flag.String("matter-url", envOr("WARPMESH_NODE_MATTER_URL", ""), "optional python-matter-server websocket URL to register a Matter fabric thing")
+	mqttURL := flag.String("mqtt-url", envOr("WARPMESH_NODE_MQTT_URL", ""), "optional MQTT broker URL (tcp://host:1883) to register an MQTT command bridge")
+	mqttUser := flag.String("mqtt-user", envOr("WARPMESH_NODE_MQTT_USER", ""), "MQTT username")
+	mqttPassword := flag.String("mqtt-password", envOr("WARPMESH_NODE_MQTT_PASSWORD", ""), "MQTT password (prefer secret store)")
 	inputHelper := flag.String("input-helper", envOr("WARPMESH_NODE_INPUT_HELPER", ""), "path to the platform input injection helper")
 	flag.Parse()
 
@@ -139,6 +143,10 @@ func main() {
 		OpenWRTURL:      *openwrtURL,
 		OpenWRTUser:     *openwrtUser,
 		OpenWRTPassword: *openwrtPassword,
+		MatterURL:       *matterURL,
+		MQTTURL:         *mqttURL,
+		MQTTUser:        *mqttUser,
+		MQTTPassword:    *mqttPassword,
 		InputHelper:     *inputHelper,
 		VNCPort:         *vncPort,
 		UIPort:          *uiPort,

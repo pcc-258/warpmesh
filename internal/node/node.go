@@ -57,6 +57,10 @@ type Config struct {
 	OpenWRTURL      string
 	OpenWRTUser     string
 	OpenWRTPassword string
+	MatterURL       string
+	MQTTURL         string
+	MQTTUser        string
+	MQTTPassword    string
 	InputHelper     string
 	VNCPort         int
 	UIPort          int

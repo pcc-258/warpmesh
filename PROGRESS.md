@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:58 CST
+> **最后更新：** 2026-12-24 20:01 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,11 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 20:05 Node 自动加载 MQTT/Matter adapter
+
+- 新增 Node flags/env：`-matter-url`（`WARPMESH_NODE_MATTER_URL`）、`-mqtt-url`（`WARPMESH_NODE_MQTT_URL`）、`-mqtt-user`、`-mqtt-password`；配置后在 initThingsGateway 自动注册 MatterAdapter / MQTTAdapter 及 `matter` / `mqtt` thing，并随 inventory 上报。
+- MQTT bridge 默认能力 `mqtt.publish`（confirm），payload 模板 `{{args}}`，topic 由 `{topic}` 参数指定。
 
 ### 2026-12-24 20:00 Matter adapter + MQTT adapter
 

@@ -156,6 +156,34 @@ func (a *Node) initThingsGateway() {
 			}
 		}
 	}
+	if a.cfg.MatterURL != "" {
+		matter := things.MatterAdapter{ServerURL: a.cfg.MatterURL}
+		if err := gw.RegisterAdapter(matter); err != nil {
+			log.Printf("[things] matter adapter: %v", err)
+		} else {
+			mid := things.ID(a.cfg.DeviceID + ":matter")
+			_, merr := gw.Register(context.Background(), matter, things.Thing{ID: mid, Kind: things.KindGeneric, Name: "Matter Fabric"},
+				things.PairRequest{Discovered: things.DiscoveredThing{Kind: things.KindGeneric, Name: "Matter Fabric", Address: a.cfg.MatterURL, Protocol: "matter-ws"}})
+			if merr != nil {
+				log.Printf("[things] register matter: %v", merr)
+			}
+		}
+	}
+	if a.cfg.MQTTURL != "" {
+		mqtt := things.MQTTAdapter{ID: "mqtt", Name: "Home MQTT", Kinds: []things.Kind{things.KindGeneric, things.KindHVAC, things.KindSensor}, BrokerURL: a.cfg.MQTTURL, Username: a.cfg.MQTTUser, Password: a.cfg.MQTTPassword,
+			Capabilities: []things.CapabilityDescriptor{{Name: "mqtt.publish", Description: "Publish a QoS0 MQTT message to topic with payload", Risk: things.RiskConfirm}},
+			Actions:      map[string]things.MQTTAction{"mqtt.publish": {Topic: "{topic}", PayloadTemplate: "{{args}}"}}}
+		if err := gw.RegisterAdapter(mqtt); err != nil {
+			log.Printf("[things] mqtt adapter: %v", err)
+		} else {
+			mid := things.ID(a.cfg.DeviceID + ":mqtt")
+			_, merr := gw.Register(context.Background(), mqtt, things.Thing{ID: mid, Kind: things.KindGeneric, Name: "MQTT Bridge"},
+				things.PairRequest{Discovered: things.DiscoveredThing{Kind: things.KindGeneric, Name: "MQTT Bridge", Address: a.cfg.MQTTURL, Protocol: "mqtt"}})
+			if merr != nil {
+				log.Printf("[things] register mqtt: %v", merr)
+			}
+		}
+	}
 	a.things = gw
 }
 
