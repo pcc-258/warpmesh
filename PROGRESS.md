@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 16:26 CST
+> **最后更新：** 2026-12-24 16:41 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 16:42 v1.1.0 发布（WebRTC H264 Android）+ CI 安全通过
+
+- Android v1.1.0 签名构建成功（run 51545405594，包含 flutter_webrtc WebRTC H264 接收、文件 E2EE、指纹固定、雨燕图标），APK 91,181,156 字节，SHA-256 `8fe2d16c6bff91efc9b5351d1094263fa56f6b685e8a7995433e08bc1f9c8886`。
+- GitHub Release `v1.1.0`（Latest）已发布 APK + APK SHA256 + macOS arm64 zip；VPS `/downloads/` 已更新 APK 返回 200 / 91,181,156。
+- CI 安全扫描（govulncheck）在 commit 944a4f0 上通过（run 51542925948 全绿）；5d916cc 的 CI 失败仅剩 webrtc_video.go 三处 lint（errcheck/staticcheck），已在 413ada3/38683fe 修复，重跑 CI。
+- 重新触发 Desktop Packages（run 51547467121）构建含 WebRTC Flutter 客户端的 Windows 包。
 
 ### 2026-12-24 16:27 Flutter 客户端接入 WebRTC H264 渲染（v1.1.0 构建中）
 
