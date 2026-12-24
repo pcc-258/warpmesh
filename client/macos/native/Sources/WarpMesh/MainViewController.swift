@@ -3,6 +3,8 @@ import AppKit
 final class MainViewController: NSViewController {
     let model: AppModel
     private let content = NSView()
+    private let sidebar = NSView()
+    private var sidebarWidth: NSLayoutConstraint?
     private var current: NSViewController?
     private var navButtons: [String: NSButton] = [:]
 
@@ -21,18 +23,19 @@ final class MainViewController: NSViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let sidebar = NSView()
         sidebar.wantsLayer = true
         sidebar.layer?.backgroundColor = WMTheme.sidebar.cgColor
         sidebar.translatesAutoresizingMaskIntoConstraints = false
         content.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(sidebar)
         view.addSubview(content)
+        let sw = sidebar.widthAnchor.constraint(equalToConstant: 232)
+        sidebarWidth = sw
         NSLayoutConstraint.activate([
             sidebar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             sidebar.topAnchor.constraint(equalTo: view.topAnchor),
             sidebar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            sidebar.widthAnchor.constraint(equalToConstant: 232),
+            sw,
             content.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor),
             content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             content.topAnchor.constraint(equalTo: view.topAnchor),
@@ -182,5 +185,12 @@ final class MainViewController: NSViewController {
     }
     func showSession(_ controller: NSViewController) {
         setContent(controller)
+    }
+
+    /// Hide the sidebar for full-window remote desktop sessions.
+    func setImmersive(_ on: Bool) {
+        sidebar.isHidden = on
+        sidebarWidth?.constant = on ? 0 : 232
+        view.layoutSubtreeIfNeeded()
     }
 }

@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 18:20 CST
+> **最后更新：** 2026-12-24 18:28 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,13 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 18:29 原生远程桌面改为沉浸式直控
+
+- 去掉顶部标题栏和底部玻璃工具条、隐藏左侧导航栏；远程桌面视频铺满整个窗口，仅保留左上角小号半透明「‹ 退出」浮层。
+- 鼠标：单击直接点击、拖动移动、滚轮滚动；键盘：点击画面聚焦后直接输入可打印字符，Enter/Tab/Backspace/Esc/Delete/方向键直发远端；⌘W 退出、⌘F 全屏、⌘Q 退出应用。
+- 透明事件层覆盖视频并成为 first responder；E2EE WebSocket 发送文本/按键。
+- 实机截图确认：全窗口显示远端桌面，无工具栏/侧栏，左上角仅退出按钮，体验接近原生远控。
 
 ### 2026-12-24 18:20 原生 Mac 客户端 WebRTC H264 视频显示 + 远程桌面 UI 重做
 
