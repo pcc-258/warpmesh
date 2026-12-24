@@ -24,7 +24,7 @@ func (a *Node) capabilities() *protocol.DeviceCapabilities {
 		Agents:          len(a.cfg.Agents) > 0,
 		Browser:         true,
 		Media:           true,
-		ScreenMedia:     a.cfg.ScreenMedia && a.cfg.CaptureHelper != "",
+		ScreenMedia:     a.cfg.ScreenMedia && (a.cfg.CaptureHelper != "" || a.captureHelperPath() != ""),
 		ScreenMediaHint: screenMediaHint(a.cfg.ScreenMedia, a.cfg.CaptureHelper),
 	}
 	if len(a.cfg.Agents) > 0 {

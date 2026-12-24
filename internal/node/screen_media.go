@@ -31,13 +31,14 @@ func (a *Node) sendScreenMediaError(sessionID, message string) error {
 }
 
 func (a *Node) handleScreenMediaStart(msg protocol.Message) error {
-	if !a.cfg.ScreenMedia || a.cfg.CaptureHelper == "" {
+	helper := a.captureHelperPath()
+	if !a.cfg.ScreenMedia || (a.cfg.CaptureHelper == "" && helper == "") {
 		return a.sendScreenMediaError(msg.SessionID, screenMediaHint(a.cfg.ScreenMedia, a.cfg.CaptureHelper))
 	}
-	if runtime.GOOS != "darwin" {
-		return a.sendScreenMediaError(msg.SessionID, "built-in screen capture is currently implemented for macOS only")
+	if helper == "" && runtime.GOOS != "darwin" {
+		return a.sendScreenMediaError(msg.SessionID, "screen capture helper is unavailable; install warpmesh-capture on this node")
 	}
-	if !a.usesCaptureHelper() {
+	if helper == "" {
 		if _, err := exec.LookPath("screencapture"); err != nil {
 			return a.sendScreenMediaError(msg.SessionID, "macOS screencapture is unavailable")
 		}
@@ -81,18 +82,61 @@ func (a *Node) handleScreenMediaStart(msg protocol.Message) error {
 	return nil
 }
 
-func (a *Node) usesCaptureHelper() bool {
-	if runtime.GOOS != "darwin" || a.cfg.CaptureHelper == "" || a.cfg.CaptureHelper == "builtin" {
+func executableFile(path string) bool {
+	if path == "" {
 		return false
 	}
-	info, err := os.Stat(a.cfg.CaptureHelper)
+	info, err := os.Stat(path)
 	return err == nil && !info.IsDir() && info.Mode()&0o111 != 0
 }
+
+// captureHelperPath resolves an explicit helper or, on Windows/Linux, the
+// cross-platform warpmesh-capture helper from PATH or beside the node binary.
+func (a *Node) captureHelperPath() string {
+	if a.cfg.CaptureHelper != "" && a.cfg.CaptureHelper != "builtin" {
+		if executableFile(a.cfg.CaptureHelper) {
+			return a.cfg.CaptureHelper
+		}
+		return ""
+	}
+	if runtime.GOOS == "darwin" {
+		return ""
+	}
+	name := "warpmesh-capture"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if p, err := exec.LookPath(name); err == nil && executableFile(p) {
+		return p
+	}
+	if exe, err := os.Executable(); err == nil {
+		candidate := filepath.Join(filepath.Dir(exe), name)
+		if executableFile(candidate) {
+			return candidate
+		}
+	}
+	if exe, err := os.Executable(); err == nil {
+		candidate := filepath.Join(filepath.Dir(exe), "..", "lib", "warpmesh", name)
+		if executableFile(candidate) {
+			return candidate
+		}
+	}
+	if runtime.GOOS != "windows" {
+		for _, candidate := range []string{"/usr/local/bin/warpmesh-capture", "/usr/bin/warpmesh-capture"} {
+			if executableFile(candidate) {
+				return candidate
+			}
+		}
+	}
+	return ""
+}
+
+func (a *Node) usesCaptureHelper() bool { return a.captureHelperPath() != "" }
 
 // captureWithHelper reads length-prefixed JPEG frames from the native
 // ScreenCaptureKit helper and adapts JPEG quality to the relay write latency.
 func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, maxDim int, mode string) {
-	helper := a.cfg.CaptureHelper
+	helper := a.captureHelperPath()
 	quality := 0.72
 	scale := 1.0
 	cmd := exec.CommandContext(ctx, helper,
@@ -324,7 +368,7 @@ func (a *Node) captureScreenLoop(ctx context.Context, sessionID string, maxFPS, 
 }
 
 func (a *Node) handleScreenMediaDisplays(msg protocol.Message) error {
-	if !a.cfg.ScreenMedia || a.cfg.CaptureHelper == "" {
+	if !a.cfg.ScreenMedia || (a.cfg.CaptureHelper == "" && a.captureHelperPath() == "") {
 		return a.sendScreenMediaError(msg.SessionID, screenMediaHint(a.cfg.ScreenMedia, a.cfg.CaptureHelper))
 	}
 	return a.send(protocol.Message{

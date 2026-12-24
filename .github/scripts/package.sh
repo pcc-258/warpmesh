@@ -14,7 +14,7 @@ for target in linux-amd64 linux-arm64 windows-amd64 windows-arm64 darwin-amd64 d
   if [[ "$os" == windows ]]; then suffix='.exe'; fi
   folder="$build_dir/warpmesh-$target"
   mkdir -p "$folder"
-  for component in server node; do
+  for component in server node capture; do
     CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="$build_info" \
       -o "$folder/warpmesh-$component$suffix" "./cmd/$component"
     if [[ "$component" == node ]]; then

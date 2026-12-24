@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 15:44 CST
+> **最后更新：** 2026-12-24 15:48 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 15:47 跨平台屏幕采集 helper（Windows / Linux / macOS）
+
+- 新增 `cmd/capture/main.go`：基于 `kbinani/screenshot` 抓取主屏 + `x/image/draw` 缩放 + `image/jpeg` 编码，输出 4 字节大端长度前缀 JPEG 流；支持 `--fps/--width/--quality/--scale` 与 stdin 动态 `fps/quality/scale` 命令，与 Swift ScreenCaptureKit helper 协议一致。
+- 已交叉编译 Windows amd64、Linux amd64；Mac 本地实测约 4.4 fps @1440px（纯 CPU 基线，作为无 ScreenCaptureKit 平台的可用回退）。
+- Node `captureHelperPath()`：支持显式 helper 路径；Windows/Linux 在 `-capture-helper=builtin` 时自动查找 PATH、node 同目录、`../lib/warpmesh`、`/usr/local/bin`、`/usr/bin` 下的 `warpmesh-capture(.exe)`；不再在非 macOS 上直接拒绝。
+- 打包脚本 `package.sh` 将 `capture` 组件一起打入全部平台包。
 
 ### 2026-12-24 15:44 E2EE 指纹固定 + 密钥轮换
 
