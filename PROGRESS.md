@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:25 CST
+> **最后更新：** 2026-12-24 19:28 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:36 HTTP JSON 通用 Adapter
+
+- 新增 `internal/things/httpjson.go`：通过 manifest + capability→HTTPAction 映射，用配置接入任意厂商云 API / LAN HTTP 设备（空调、汽车、摄像头等），支持 path 占位符、GET query、POST JSON args 模板、自定义/ Bearer 凭据 SecretRef resolver、错误状态码。
+- `httpjson_test.go` 用 fake AC cloud server 验证 `ac.state` GET、`ac.set` POST（路径参数 + body args）、Bearer 鉴权、未支持/缺参错误。
+- 之后可在 Node 通过配置加载该 adapter 注册任意 HTTP 设备，无需为每厂商写 Go 代码。
 
 ### 2026-12-24 19:30 OpenWrt router adapter
 
