@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 19:56 CST
+> **最后更新：** 2026-12-24 19:58 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 20:00 Matter adapter + MQTT adapter
+
+- `internal/things/matter.go`：通过 python-matter-server WebSocket JSON-RPC（start_listening / get_nodes / get_node / device_command）暴露 `matter.nodes`（safe）、`matter.node_state`（safe）、`matter.command`（confirm）；支持按 node/endpoint/cluster 下发 Matter 命令，锁/空调/灯/传感器等接入 fabric 后无需每厂商代码。`matter_test.go` 用 fake ws server 验证节点列表、状态与 LockDoor 命令。
+- `internal/things/mqtt.go`：无依赖 MQTT 3.1.1 发布 adapter（CONNECT/CONNACK、QoS0 PUBLISH、topic/payload 模板、retain、SecretRef resolver）；`mqtt_test.go` 用 fake broker 验证 CONNECT 与 PUBLISH。
+- 首批 adapter 齐备：pc-egress / openwrt / http-json / mqtt / matter。
 
 ### 2026-12-24 19:53 WebAuthn / Passkey 后端接口
 
