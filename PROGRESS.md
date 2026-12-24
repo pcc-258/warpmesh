@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 16:41 CST
+> **最后更新：** 2026-12-24 18:01 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 17:32 TURN 认证修复 + Windows 新包上线
+
+- 根因：`/etc/turnserver.conf` 权限为 600 root，服务以 turnserver 用户运行无法读取配置，coturn 以默认 no-auth 启动，导致匿名 Allocate 成功。修复：`chown root:turnserver` + `chmod 640`，重启 coturn。
+- 验证：匿名 Allocate 返回 0x0113（401 拒绝）；带 `/api/rtc-config` 临时凭据的 STUN 长时认证 Allocate 返回 0x0103，XOR-RELAYED-ADDRESS 成功分配。
+- Desktop Packages run 51547467121 成功；新 `warpmesh-windows-x64.zip`（22,189,412 字节）已附 Release v1.1.0 并上传 VPS `/downloads/`。
+- v1.1.0 Release 资产现含 Android APK、macOS arm64 zip、Windows x64 zip、APK SHA256。
 
 ### 2026-12-24 16:42 v1.1.0 发布（WebRTC H264 Android）+ CI 安全通过
 
