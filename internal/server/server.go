@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/pcc-258/warpmesh/internal/protocol"
+	"github.com/pcc-258/warpmesh/internal/things"
 )
 
 // Config controls the relay server.
@@ -184,9 +186,12 @@ type Server struct {
 	// (last_seen, node.offline, connection state) and runs in the handler
 	// goroutine, and httptest.Server.Close does not wait for hijacked
 	// connections, so Close must drain them before closing the database.
-	wsWG       sync.WaitGroup
-	dshMu      sync.Mutex
-	dshWaiters map[string]chan protocol.Message
+	wsWG         sync.WaitGroup
+	thingsReg    *things.Registry
+	thingMu      sync.Mutex
+	thingWaiters map[string]chan protocol.Message
+	dshMu        sync.Mutex
+	dshWaiters   map[string]chan protocol.Message
 }
 
 // NewServer creates a relay server with the embedded web UI.
@@ -223,6 +228,15 @@ func NewServer(cfg Config) (*Server, error) {
 		loginAttempts: make(map[string]loginAttempt),
 		tickets:       newTicketStore(),
 		stop:          make(chan struct{}),
+	}
+	thingsPath := ""
+	if cfg.DataDir != "" {
+		thingsPath = filepath.Join(cfg.DataDir, "things.json")
+	}
+	if tr, terr := things.NewRegistry(thingsPath); terr == nil {
+		s.thingsReg = tr
+	} else {
+		log.Printf("[server] things registry: %v", terr)
 	}
 	s.startJanitor()
 	return s, nil
@@ -321,6 +335,8 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/automation/capabilities", s.handleAutomationCapabilities)
 	mux.HandleFunc("/api/automation/ai-guide", s.handleAutomationAIGuide)
 	mux.HandleFunc("/api/rtc-config", s.handleRTCConfig)
+	mux.HandleFunc("/api/things", s.handleThings)
+	mux.HandleFunc("/api/things/invoke", s.handleThingInvoke)
 	mux.HandleFunc("/dsh/", s.handleDshProxy)
 	if includeNode {
 		mux.HandleFunc("/api/node-rtc-config", s.handleNodeRTCConfig)

@@ -26,6 +26,7 @@ type DeviceCapabilities struct {
 	E2EEKey         string `json:"e2eeKey,omitempty"`
 	E2EEFingerprint string `json:"e2eeFingerprint,omitempty"`
 	DshWeb          bool   `json:"dshWeb,omitempty"`
+	ThingsGateway   bool   `json:"thingsGateway,omitempty"`
 }
 
 // AgentInfo describes one agent adapter exposed by a node.
@@ -145,8 +146,12 @@ type FileEntry struct {
 
 // Message types used by nodes, the server and the web UI.
 const (
-	TypeHello       = "hello"
-	TypeStatus      = "device:status"
+	TypeHello           = "hello"
+	TypeStatus          = "device:status"
+	TypeThingInvoke     = "thing:invoke"
+	TypeThingResult     = "thing:result"
+	TypeThingsInventory = "things:inventory"
+
 	TypeDshRequest  = "dsh:request"
 	TypeDshResponse = "dsh:response"
 

@@ -53,11 +53,16 @@ func testWebSockets(t *testing.T) (*websocket.Conn, *websocket.Conn) {
 func readNodeMessage(t *testing.T, ws *websocket.Conn) protocol.Message {
 	t.Helper()
 	_ = ws.SetReadDeadline(time.Now().Add(3 * time.Second))
-	var msg protocol.Message
-	if err := ws.ReadJSON(&msg); err != nil {
-		t.Fatal(err)
+	for {
+		var msg protocol.Message
+		if err := ws.ReadJSON(&msg); err != nil {
+			t.Fatal(err)
+		}
+		if msg.Type == protocol.TypeThingsInventory {
+			continue
+		}
+		return msg
 	}
-	return msg
 }
 
 func waitDone(t *testing.T, done <-chan struct{}) {

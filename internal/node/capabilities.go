@@ -25,6 +25,7 @@ func (a *Node) capabilities() *protocol.DeviceCapabilities {
 		Browser:         true,
 		Media:           true,
 		DshWeb:          a.cfg.DshPort > 0,
+		ThingsGateway:   a.things != nil,
 		ScreenMedia:     a.cfg.ScreenMedia && (a.cfg.CaptureHelper != "" || a.captureHelperPath() != ""),
 		ScreenMediaHint: screenMediaHint(a.cfg.ScreenMedia, a.cfg.CaptureHelper),
 	}

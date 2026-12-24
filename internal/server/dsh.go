@@ -107,7 +107,7 @@ func (s *Server) handleDshProxy(w http.ResponseWriter, r *http.Request) {
 		if decoded, derr := base64.StdEncoding.DecodeString(resp.Body); derr == nil {
 			_, _ = w.Write(decoded)
 		} else if resp.Error != "" {
-			_, _ = w.Write([]byte(fmt.Sprintf("DSH proxy error: %s", resp.Error)))
+			_, _ = fmt.Fprintf(w, "DSH proxy error: %s", resp.Error)
 		}
 	case <-time.After(25 * time.Second):
 		writeJSON(w, http.StatusGatewayTimeout, map[string]any{"error": "DSH proxy timeout"})

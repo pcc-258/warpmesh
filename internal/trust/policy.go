@@ -274,7 +274,7 @@ func (e Evaluator) Evaluate(now time.Time, s Session, d *ControlDevice, action A
 	validTicket := ticket != nil && !ticket.Used && ticket.SessionID == s.ID && ticket.DeviceID == s.DeviceID &&
 		ticket.Capability == capability && ticket.ArgsHash == argsHash && now.Before(ticket.ExpiresAt) &&
 		now.Sub(ticket.IssuedAt) <= time.Duration(e.Settings.StepUpMaxAgeSeconds)*time.Second
-	if needsBiometric && !(validTicket && ticket.Method == StepUpBiometric) {
+	if needsBiometric && (!validTicket || ticket.Method != StepUpBiometric) {
 		dec.Need = append(dec.Need, "biometric")
 		dec.Reasons = append(dec.Reasons, "fresh device biometric confirmation required")
 	}

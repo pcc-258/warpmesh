@@ -28,6 +28,7 @@ import (
 	"github.com/pion/webrtc/v4"
 
 	"github.com/pcc-258/warpmesh/internal/protocol"
+	"github.com/pcc-258/warpmesh/internal/things"
 	"github.com/pcc-258/warpmesh/internal/version"
 )
 
@@ -257,6 +258,7 @@ type Node struct {
 	ws                *websocket.Conn
 	writeMu           sync.Mutex
 	forwardListeners  map[string]*forwardListener
+	things            *things.Gateway
 }
 
 type forwardListener struct {
@@ -346,6 +348,7 @@ func New(cfg Config) (*Node, error) {
 		forwardListeners:  make(map[string]*forwardListener),
 	}
 	a.startForwardListeners()
+	a.initThingsGateway()
 	if cfg.UIPort > 0 {
 		a.startLocalUI()
 	}
@@ -422,6 +425,7 @@ func (a *Node) connectOnce() error {
 		return err
 	}
 	log.Printf("node %s connected to %s", a.cfg.DeviceID, u.Host)
+	a.sendThingsInventory()
 	statusDone := make(chan struct{})
 	defer close(statusDone)
 	safeGo("device capabilities", func() {
@@ -569,6 +573,8 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		return a.handleMediaPlay(msg)
 	case protocol.TypeDshRequest:
 		safeGo("dsh proxy", func() { a.handleDshRequest(msg) })
+	case protocol.TypeThingInvoke:
+		safeGo("thing invoke", func() { a.handleThingInvoke(msg) })
 	case protocol.TypeScreenMediaStart:
 		return a.handleScreenMediaStart(msg)
 	case protocol.TypeScreenMediaDisplays:

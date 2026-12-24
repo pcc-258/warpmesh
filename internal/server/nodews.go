@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
 	"sync"
@@ -9,6 +10,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/pcc-258/warpmesh/internal/protocol"
+	"github.com/pcc-258/warpmesh/internal/things"
 )
 
 const (
@@ -193,6 +195,36 @@ func (s *Server) routeNodeMessage(deviceID string, msg protocol.Message) {
 		if msg.UpdateService != "" {
 			_ = s.reg.SetUpdateService(deviceID, msg.UpdateService)
 		}
+	case protocol.TypeThingsInventory:
+		raw, err := protocol.DecodeData(msg.Data)
+		if err == nil {
+			var inv struct {
+				Things []things.Thing `json:"things"`
+			}
+			if json.Unmarshal(raw, &inv) == nil {
+				for i := range inv.Things {
+					if inv.Things[i].GatewayID == "" {
+						inv.Things[i].GatewayID = deviceID
+					}
+					inv.Things[i].Online = true
+					if s.thingsReg != nil {
+						_ = s.thingsReg.Upsert(inv.Things[i])
+					}
+				}
+			}
+		}
+		return
+	case protocol.TypeThingResult:
+		s.thingMu.Lock()
+		ch := s.thingWaiters[msg.SessionID]
+		s.thingMu.Unlock()
+		if ch != nil {
+			select {
+			case ch <- msg:
+			default:
+			}
+		}
+		return
 	case protocol.TypeDshResponse:
 		s.dshMu.Lock()
 		ch := s.dshWaiters[msg.SessionID]

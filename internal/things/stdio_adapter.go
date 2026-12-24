@@ -32,7 +32,6 @@ type StdioAdapter struct {
 	manifest Manifest
 	closed   chan struct{}
 	closeOne sync.Once
-	procMu   sync.Mutex
 }
 
 type rpcReply struct {
