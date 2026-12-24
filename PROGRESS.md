@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 20:03 CST
+> **最后更新：** 2026-12-24 20:05 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,11 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 20:18 Control Agent CLI（工具面）
+
+- 新增 `cmd/controlagent`（`warpmesh-control`）：独立 agent actor CLI，支持 `things list [kind]`、`things invoke <thingId> <capability> [argsJSON]`、`stepup request ...`、`stepup approve ...`、`security status`；支持 `-device` + `-device-key-file`（Ed25519 hex 私钥）自动附加 X-WarpMesh-Device/Timestamp/Nonce/Signature 请求头；登录仅获取短生命周期 token，不提供设备注册/安全设置修改命令。
+- 已实测公网 relay：`things list` 返回 `dev-047abfd7fd9be653:pc-egress`；`things invoke ... pc.fetch_url https://example.com` 返回 `ok=True title=Example Domain status=200`；`stepup request` 返回 stepUpId/argsHash/profile=dev。
 
 ### 2026-12-24 20:12 原生设置页显示安全档位 DEV 提示
 
