@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 14:47 CST
+> **最后更新：** 2026-12-24 15:04 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,12 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 15:03 采用 Gemini 生成的雨燕剪影图标
+
+- 用户提供 Gemini 生成图 `Gemini_Generated_Image_6d73d2a7b0fa9af6.png`（2048×2048 RGBA，圆角外透明）并复制到 `/tmp/icon-user-source.png`。
+- 保留原图完整圆角白底与柔和阴影，生成 1024 主图与 macOS `AppIcon.icns`；同步 Flutter 全平台、Web、Windows 图标；原图存 `client/macos/native/Resources/icon-user-source-gemini.png`。
+- 原生 Mac App 已替换 AppIcon；VPS Web 已重新部署，`/icons/Icon-512.png` 返回 200；Android APK 下次构建生效。
 
 ### 2026-12-24 14:47 图标改为飞鸟剪影（Swift）
 
