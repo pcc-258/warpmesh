@@ -5,6 +5,9 @@ final class LoginViewController: NSViewController {
     private let serverField = field(placeholder: "https://warpmesh.duckdns.org")
     private let userField = field(placeholder: "admin")
     private let passField = field(placeholder: "输入账户密码", secure: true)
+    private let passPlainField = field(placeholder: "输入账户密码")
+    private var passwordVisible = false
+    private var revealPasswordButton: NSButton!
     private let errorLabel = label("", size: 12, color: WMTheme.red)
     private let spinner = NSProgressIndicator()
     private var loginButton: NSButton!
@@ -47,6 +50,35 @@ final class LoginViewController: NSViewController {
         errorLabel.maximumNumberOfLines = 3
         errorLabel.isHidden = true
 
+        passPlainField.isHidden = true
+        revealPasswordButton = NSButton(image: NSImage(systemSymbolName: "eye", accessibilityDescription: "显示密码") ?? NSImage(), target: self, action: #selector(togglePasswordVisibility))
+        revealPasswordButton.isBordered = false
+        revealPasswordButton.bezelStyle = .regularSquare
+        revealPasswordButton.contentTintColor = WMTheme.muted
+        revealPasswordButton.toolTip = "显示密码"
+        revealPasswordButton.translatesAutoresizingMaskIntoConstraints = false
+        let passBox = NSView()
+        passBox.translatesAutoresizingMaskIntoConstraints = false
+        passBox.addSubview(passField)
+        passBox.addSubview(passPlainField)
+        passBox.addSubview(revealPasswordButton)
+        NSLayoutConstraint.activate([
+            passField.leadingAnchor.constraint(equalTo: passBox.leadingAnchor),
+            passField.trailingAnchor.constraint(equalTo: revealPasswordButton.leadingAnchor, constant: -4),
+            passField.topAnchor.constraint(equalTo: passBox.topAnchor),
+            passField.bottomAnchor.constraint(equalTo: passBox.bottomAnchor),
+            passPlainField.leadingAnchor.constraint(equalTo: passBox.leadingAnchor),
+            passPlainField.trailingAnchor.constraint(equalTo: passField.trailingAnchor),
+            passPlainField.topAnchor.constraint(equalTo: passBox.topAnchor),
+            passPlainField.bottomAnchor.constraint(equalTo: passBox.bottomAnchor),
+            revealPasswordButton.trailingAnchor.constraint(equalTo: passBox.trailingAnchor),
+            revealPasswordButton.centerYAnchor.constraint(equalTo: passBox.centerYAnchor),
+            revealPasswordButton.widthAnchor.constraint(equalToConstant: 28),
+            revealPasswordButton.heightAnchor.constraint(equalToConstant: 26),
+            passBox.widthAnchor.constraint(equalToConstant: 390),
+            passBox.heightAnchor.constraint(equalToConstant: 30),
+        ])
+
         loginButton = button("进入工作台", target: self, action: #selector(loginTapped), primary: true)
         loginButton.bezelColor = WMTheme.cyan
         loginButton.contentTintColor = NSColor.black.withAlphaComponent(0.88)
@@ -61,7 +93,7 @@ final class LoginViewController: NSViewController {
         let cardStack = vstack([
             fieldBlock("服务器地址", icon: "server.rack", control: serverField),
             fieldBlock("用户名", icon: "person", control: userField),
-            fieldBlock("密码", icon: "lock", control: passField),
+            fieldBlock("密码", icon: "lock", control: passBox),
             errorLabel,
             hstack([spinner, loginButton], spacing: 8),
         ], spacing: 12)
@@ -83,11 +115,10 @@ final class LoginViewController: NSViewController {
             rootStack.widthAnchor.constraint(equalToConstant: 440),
             serverField.widthAnchor.constraint(equalToConstant: 390),
             userField.widthAnchor.constraint(equalToConstant: 390),
-            passField.widthAnchor.constraint(equalToConstant: 390),
         ])
     }
 
-    private func fieldBlock(_ title: String, icon: String, control: NSTextField) -> NSView {
+    private func fieldBlock(_ title: String, icon: String, control: NSView) -> NSView {
         let iv = NSImageView(image: NSImage(systemSymbolName: icon, accessibilityDescription: nil) ?? NSImage())
         iv.contentTintColor = WMTheme.muted
         iv.translatesAutoresizingMaskIntoConstraints = false
@@ -116,10 +147,23 @@ final class LoginViewController: NSViewController {
         }
     }
 
+    @objc private func togglePasswordVisibility() {
+        passwordVisible.toggle()
+        let current = passwordVisible ? passField.stringValue : passPlainField.stringValue
+        passPlainField.stringValue = current
+        passField.stringValue = current
+        passField.isHidden = passwordVisible
+        passPlainField.isHidden = !passwordVisible
+        revealPasswordButton.image = NSImage(systemSymbolName: passwordVisible ? "eye.slash" : "eye", accessibilityDescription: passwordVisible ? "隐藏密码" : "显示密码")
+        revealPasswordButton.toolTip = passwordVisible ? "隐藏密码" : "显示密码"
+        revealPasswordButton.contentTintColor = passwordVisible ? WMTheme.cyan : WMTheme.muted
+        if passwordVisible { view.window?.makeFirstResponder(passPlainField) } else { view.window?.makeFirstResponder(passField) }
+    }
+
     @objc private func loginTapped() {
         let server = serverField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let user = userField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pass = passField.stringValue
+        let pass = (passwordVisible ? passPlainField.stringValue : passField.stringValue).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !server.isEmpty, !user.isEmpty, !pass.isEmpty else {
             errorLabel.stringValue = "请填写服务器地址、用户名和密码"
             errorLabel.isHidden = false

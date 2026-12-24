@@ -52,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final ok = await widget.controller.login(
       serverUrl: _serverController.text,
       username: _usernameController.text,
-      password: _passwordController.text,
+      password: _passwordController.text.trim(),
     );
     if (!mounted) return;
     setState(() {
@@ -195,6 +195,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextFormField(
                                 controller: _passwordController,
                                 obscureText: _obscurePassword,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                textCapitalization: TextCapitalization.none,
+                                keyboardType: TextInputType.visiblePassword,
                                 textInputAction: TextInputAction.done,
                                 onFieldSubmitted: (_) => _submit(),
                                 decoration: InputDecoration(
