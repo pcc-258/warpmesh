@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 15:59 CST
+> **最后更新：** 2026-12-24 16:11 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 16:11 WebRTC H264 视频轨起步（进行中）
+
+- Node Pion 屏幕信令新增视频轨：当 offer 含 `m=video` 时创建 H264 `TrackLocalStaticSample`（packetization-mode=1;profile-level-id=42e01f），AddTrack 后进入 answer；连接建立后启动 ffmpeg AVFoundation 屏幕采集 + `h264_videotoolbox` 硬件编码，Annex-B 流按 AUD 切帧写入 WebRTC track（`internal/node/webrtc_video.go`）。
+- 新增 Node flags：`-video-fps -video-width -video-bitrate -video-device -video-device-size`；macOS 自动解析 `Capture screen 0` 设备。
+- 同步编写 Swift ScreenCaptureKit + VideoToolbox 低延迟 helper `client/macos/helper/h264.swift`；当前环境直接 VT 编码回调返回 -12902（参数错误），待继续排查/改用已验证可用的 ffmpeg VideoToolbox 路径。
+- Go Pion 探针对 `/ws/screen-media` 发 H264 recvonly offer：信令 answer 成功、ICE connected，但首轮 rtp_packets=0，视频轨协商/发帧尚未跑通，继续排查 answer SDP、ffmpeg 输出与 RTP 发送。
 
 ### 2026-12-24 15:58 Windows 包上线 + 安全排查记录
 

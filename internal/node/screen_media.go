@@ -438,6 +438,27 @@ func (a *Node) handleScreenMediaOffer(msg protocol.Message) {
 	pc.OnDataChannel(func(dc *webrtc.DataChannel) {
 		a.setupScreenMediaDataChannel(msg.SessionID, dc)
 	})
+	if strings.Contains(offer.SDP, "m=video") {
+		track, terr := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: 90000, SDPFmtpLine: "packetization-mode=1;profile-level-id=42e01f"}, "screen-video", "warpmesh-"+msg.SessionID)
+		if terr != nil {
+			_ = a.sendScreenMediaError(msg.SessionID, "create H264 video track: "+terr.Error())
+		} else if _, aerr := pc.AddTrack(track); aerr != nil {
+			_ = a.sendScreenMediaError(msg.SessionID, "add H264 video track: "+aerr.Error())
+		} else {
+			pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+				if state == webrtc.PeerConnectionStateConnected {
+					ctx, cancel := context.WithCancel(context.Background())
+					a.mu.Lock()
+					if old := a.mediaStreams[msg.SessionID]; old != nil {
+						old()
+					}
+					a.mediaStreams[msg.SessionID] = cancel
+					a.mu.Unlock()
+					safeGo("webrtc h264 video", func() { a.startWebRTCVideo(ctx, msg.SessionID, track) })
+				}
+			})
+		}
+	}
 
 	if err := pc.SetRemoteDescription(offer); err != nil {
 		_ = a.sendScreenMediaError(msg.SessionID, "set remote offer: "+err.Error())

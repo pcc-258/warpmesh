@@ -33,26 +33,31 @@ import (
 
 // Config configures a device node.
 type Config struct {
-	ServerURL     string
-	Token         string
-	DeviceID      string
-	Name          string
-	Shell         string
-	DataDir       string
-	Insecure      bool
-	AllowPaths    []string
-	Forwards      []ForwardSpec
-	STUNServers   []string
-	ICEServers    []webrtc.ICEServer
-	Agents        []AgentSpec
-	ScreenMedia   bool
-	CaptureHelper string
-	InputHelper   string
-	VNCPort       int
-	UIPort        int
-	UIToken       string
-	UpdateService string
-	AutoVNC       bool
+	ServerURL       string
+	Token           string
+	DeviceID        string
+	Name            string
+	Shell           string
+	DataDir         string
+	Insecure        bool
+	AllowPaths      []string
+	Forwards        []ForwardSpec
+	STUNServers     []string
+	ICEServers      []webrtc.ICEServer
+	Agents          []AgentSpec
+	ScreenMedia     bool
+	CaptureHelper   string
+	VideoFPS        int
+	VideoWidth      int
+	VideoBitrate    int
+	VideoDevice     string
+	VideoDeviceSize string
+	InputHelper     string
+	VNCPort         int
+	UIPort          int
+	UIToken         string
+	UpdateService   string
+	AutoVNC         bool
 }
 
 // ForwardSpec exposes a local TCP listener that reaches a port on another

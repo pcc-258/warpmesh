@@ -70,6 +70,11 @@ func main() {
 	agentsJSON := flag.String("agents", envOr("WARPMESH_NODE_AGENTS", ""), "JSON array of agent specs: [{id,name,kind,command,cwd}]")
 	screenMedia := flag.Bool("screen-media", envOr("WARPMESH_NODE_SCREEN_MEDIA", "0") == "1", "enable native WebRTC screen media signalling")
 	captureHelper := flag.String("capture-helper", envOr("WARPMESH_NODE_CAPTURE_HELPER", ""), "path to the platform screen capture/encode helper (or 'builtin')")
+	videoFPS := flag.Int("video-fps", envInt("WARPMESH_NODE_VIDEO_FPS", 30), "WebRTC H264 video target FPS")
+	videoWidth := flag.Int("video-width", envInt("WARPMESH_NODE_VIDEO_WIDTH", 1440), "WebRTC H264 video maximum width")
+	videoBitrate := flag.Int("video-bitrate", envInt("WARPMESH_NODE_VIDEO_BITRATE", 6000000), "WebRTC H264 video bitrate in bits/sec")
+	videoDevice := flag.String("video-device", envOr("WARPMESH_NODE_VIDEO_DEVICE", ""), "screen capture device for WebRTC H264 (macOS avfoundation device, Linux X display)")
+	videoDeviceSize := flag.String("video-device-size", envOr("WARPMESH_NODE_VIDEO_DEVICE_SIZE", ""), "capture size for Linux x11grab")
 	inputHelper := flag.String("input-helper", envOr("WARPMESH_NODE_INPUT_HELPER", ""), "path to the platform input injection helper")
 	flag.Parse()
 
@@ -108,24 +113,29 @@ func main() {
 		}
 	}
 	a, err := node.New(node.Config{
-		ServerURL:     serverEndpoint,
-		Token:         *token,
-		DeviceID:      *deviceID,
-		Name:          *name,
-		Shell:         *shell,
-		DataDir:       *dataDir,
-		Insecure:      *insecure,
-		AllowPaths:    paths,
-		Forwards:      forwards,
-		STUNServers:   stunServers,
-		Agents:        agents,
-		ScreenMedia:   *screenMedia,
-		CaptureHelper: *captureHelper,
-		InputHelper:   *inputHelper,
-		VNCPort:       *vncPort,
-		UIPort:        *uiPort,
-		UpdateService: *updateService,
-		AutoVNC:       *autoVNC,
+		ServerURL:       serverEndpoint,
+		Token:           *token,
+		DeviceID:        *deviceID,
+		Name:            *name,
+		Shell:           *shell,
+		DataDir:         *dataDir,
+		Insecure:        *insecure,
+		AllowPaths:      paths,
+		Forwards:        forwards,
+		STUNServers:     stunServers,
+		Agents:          agents,
+		ScreenMedia:     *screenMedia,
+		CaptureHelper:   *captureHelper,
+		VideoFPS:        *videoFPS,
+		VideoWidth:      *videoWidth,
+		VideoBitrate:    *videoBitrate,
+		VideoDevice:     *videoDevice,
+		VideoDeviceSize: *videoDeviceSize,
+		InputHelper:     *inputHelper,
+		VNCPort:         *vncPort,
+		UIPort:          *uiPort,
+		UpdateService:   *updateService,
+		AutoVNC:         *autoVNC,
 	})
 	if err != nil {
 		log.Fatalf("create node: %v", err)
