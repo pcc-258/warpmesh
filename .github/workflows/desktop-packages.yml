@@ -1,0 +1,39 @@
+name: Desktop Packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Build Windows release
+        working-directory: client
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Stage Windows package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -Recurse client/build/windows/x64/runner/Release/* dist/
+          Compress-Archive -Path dist/* -DestinationPath warpmesh-windows-x64.zip -Force
+          Get-FileHash warpmesh-windows-x64.zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: warpmesh-windows-x64
+          path: warpmesh-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
