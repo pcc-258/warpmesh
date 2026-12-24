@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 15:04 CST
+> **最后更新：** 2026-12-24 15:24 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 15:24 Android v1.0.3 发布 + CI 修复 + 依赖安全升级
+
+- 删除遗留测试账户 `tmp_user`（DELETE 返回 204）。
+- 发布 Android v1.0.3（Latest）：包含 Gemini 雨燕剪影图标、密码可见/输入修复、远程桌面自动模式、E2EE；APK 91,033,704 字节，GitHub Release `v1.0.3` 与 VPS `/downloads/` 均已更新（200）。
+- CI 修复：`actions.go` gocritic、`screen_media.go` ifElseChain、`server.go` 无效赋值；Windows 测试改用 `cmd.exe`；CI 使用 Go 1.27.5；升级 `pion/dtls v3.1.14`、`x/net v0.64.0` 修复 govulncheck。Lint、Linux/Windows/macOS 原生测试均已通过；安全扫描等待依赖升级后的新 CI 结果。
+- 已用新依赖重新编译并部署 relay server，Mac Node 重启在线。
 
 ### 2026-12-24 15:03 采用 Gemini 生成的雨燕剪影图标
 
