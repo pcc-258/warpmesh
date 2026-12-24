@@ -87,6 +87,17 @@ final class APIClient {
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
+    func stepUpPending() async throws -> [[String: Any]] {
+        let data = try await request("GET", "/api/security/step-up/pending")
+        let obj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        return obj["requests"] as? [[String: Any]] ?? []
+    }
+
+    func approveStepUp(_ payload: [String: Any]) async throws -> [String: Any] {
+        let data = try await request("POST", "/api/security/step-up/approve", body: payload)
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+
     func rtcConfig(device: String) async throws -> [String: Any] {
         let data = try await request("GET", "/api/rtc-config", query: ["device": device])
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]

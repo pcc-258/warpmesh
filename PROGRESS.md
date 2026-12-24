@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 20:05 CST
+> **最后更新：** 2026-12-24 20:09 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,11 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 20:25 原生安全与审批中心 UI
+
+- 原生 Settings 顶部新增「安全与审批」卡片：橙色 DEV 提示、profile 详情、`GET /api/security/step-up/pending` 队列、「批准（生物识别）」按钮（调用 POST /api/security/step-up/approve）、刷新待审批/安全状态按钮。
+- 实机截图验证：DEV · 安全强制已关闭（开发调试），待审批 2 条，pc.fetch_url · dev-047abfd7fd9be653:pc-egress 行带批准按钮；排队请求来自 Control Agent CLI step-up request。
 
 ### 2026-12-24 20:18 Control Agent CLI（工具面）
 

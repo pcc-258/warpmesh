@@ -15,6 +15,8 @@ final class SettingsViewController: NSViewController {
     private var fontPopup: NSPopUpButton!
     private let securityProfileLabel = label("读取中…", size: 12, weight: .semibold, color: WMTheme.muted)
     private let securityDetailLabel = label("", size: 11, color: WMTheme.muted)
+    private let pendingStatusLabel = label("", size: 11, color: WMTheme.muted)
+    private let pendingStack = vstack([], spacing: 6)
 
     init(model: AppModel, main: MainViewController) {
         self.model = model
@@ -55,7 +57,51 @@ final class SettingsViewController: NSViewController {
         super.viewDidLoad()
         manager.refresh()
         build()
-        Task { await loadSecurityStatus() }
+        Task {
+            await loadSecurityStatus()
+            await loadPendingApprovals()
+        }
+    }
+
+    private func loadPendingApprovals() async {
+        do {
+            let pending = try await model.api.stepUpPending()
+            await MainActor.run {
+                for v in self.pendingStack.arrangedSubviews { self.pendingStack.removeArrangedSubview(v); v.removeFromSuperview() }
+                self.pendingStatusLabel.stringValue = pending.isEmpty ? "当前没有待审批动作" : "待审批：\(pending.count) 条"
+                self.pendingStatusLabel.textColor = pending.isEmpty ? WMTheme.muted : WMTheme.orange
+                for req in pending {
+                    let cap = req["capability"] as? String ?? "?"
+                    let thing = req["thingId"] as? String ?? "?"
+                    let title = label("\(cap) · \(thing)", size: 11.5, weight: .medium, mono: true)
+                    title.lineBreakMode = .byTruncatingMiddle
+                    let ok = ClosureButton(title: "批准（生物识别）") { [weak self] in
+                        guard let self else { return }
+                        Task {
+                            do {
+                                _ = try await self.model.api.approveStepUp([
+                                    "stepUpId": req["stepUpId"] ?? "",
+                                    "thingId": thing,
+                                    "capability": cap,
+                                    "args": req["args"] ?? [String: Any](),
+                                    "method": "biometric",
+                                    "questionsPassed": true,
+                                ])
+                                await self.loadPendingApprovals()
+                            } catch {
+                                await MainActor.run { self.pendingStatusLabel.stringValue = "批准失败：\(error.localizedDescription)" }
+                            }
+                        }
+                    }
+                    let row = hstack([title, spacer(), ok], spacing: 8)
+                    self.pendingStack.addArrangedSubview(row)
+                }
+            }
+        } catch {
+            await MainActor.run {
+                self.pendingStatusLabel.stringValue = "读取审批队列失败：\(error.localizedDescription)"
+            }
+        }
     }
 
     private func loadSecurityStatus() async {
@@ -94,6 +140,14 @@ final class SettingsViewController: NSViewController {
             infoRow("角色", model.role == "admin" ? "Owner" : "Operator"),
             infoRow("权限模型", "单 Owner + 每设备能力 grants"),
             hstack([ClosureButton(title: "刷新设备") { [weak self] in Task { await self?.model.refresh() } }, ClosureButton(title: "打开本机节点页") { [weak self] in self?.main?.showLocal() }, spacer()], spacing: 8),
+        ])
+
+        let approvalCard = card("安全与审批", [
+            securityProfileLabel,
+            securityDetailLabel,
+            pendingStatusLabel,
+            pendingStack,
+            hstack([ClosureButton(title: "刷新待审批") { [weak self] in Task { await self?.loadPendingApprovals() } }, ClosureButton(title: "刷新安全状态") { [weak self] in Task { await self?.loadSecurityStatus() } }, spacer()], spacing: 8),
         ])
 
         // Local node + autostart setting (default off)
@@ -173,15 +227,13 @@ final class SettingsViewController: NSViewController {
             NSWorkspace.shared.activateFileViewerSelecting([Keychain.fileURL])
         }
         let securityCard = card("数据与安全", [
-            securityProfileLabel,
-            securityDetailLabel,
             infoRow("会话令牌", tokenPath),
             infoRow("文件权限", "0600 · 仅当前用户可读"),
             infoRow("传输", "HTTPS / WSS 中继；WebSocket 一次性 ticket 子协议"),
             hstack([reveal, spacer()], spacing: 8),
         ])
 
-        let stack = vstack([label("设置", size: 28, weight: .bold), subtitle, accountCard, localCard, remoteCard, terminalCard, devicesCard, infoCard, securityCard], spacing: 14)
+        let stack = vstack([label("设置", size: 28, weight: .bold), subtitle, accountCard, approvalCard, localCard, remoteCard, terminalCard, devicesCard, infoCard, securityCard], spacing: 14)
         doc.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: doc.leadingAnchor, constant: 28),
