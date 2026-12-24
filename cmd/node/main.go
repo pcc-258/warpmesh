@@ -37,6 +37,9 @@ func main() {
 		case "api-token":
 			runAPITokenCLI(os.Args[2:])
 			return
+		case "rotate-e2ee-key":
+			runRotateE2EEKeyCLI(os.Args[2:])
+			return
 		case "mcp":
 			runMCPCLI(os.Args[2:])
 			return

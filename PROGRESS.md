@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 15:37 CST
+> **最后更新：** 2026-12-24 15:44 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 15:44 E2EE 指纹固定 + 密钥轮换
+
+- 设备能力新增 `e2eeFingerprint`（X25519 协商公钥的 SHA-256 分组指纹）；relay 与 Node 已重新部署，MacBook 指纹 `9BC4-B90B-150D-3032-4C57-33C4-72B2-BFC7`。
+- 原生 Mac App 新增 TOFU 固定校验（DeviceTrust）：首次进入终端/Agent/远程桌面/文件前弹窗核对 E2EE 指纹；若指纹变化必须明确确认新指纹，不会静默接受。本机节点页显示本地 E2EE 指纹，便于与远程详情核对。
+- Node 新增 `warpmesh-node rotate-e2ee-key -data-dir <dir>`：仅轮换 X25519 协商密钥并打印新指纹，重启后固定旧指纹的客户端会触发重新确认。
+- 原生 App 已重新安装。
 
 ### 2026-12-24 15:37 文件传输应用层 E2EE 完成
 

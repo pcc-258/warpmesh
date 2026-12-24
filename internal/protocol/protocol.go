@@ -24,6 +24,7 @@ type DeviceCapabilities struct {
 	DeviceKey       string `json:"deviceKey,omitempty"`
 	Fingerprint     string `json:"fingerprint,omitempty"`
 	E2EEKey         string `json:"e2eeKey,omitempty"`
+	E2EEFingerprint string `json:"e2eeFingerprint,omitempty"`
 }
 
 // AgentInfo describes one agent adapter exposed by a node.

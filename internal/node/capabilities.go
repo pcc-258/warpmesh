@@ -18,6 +18,7 @@ func (a *Node) capabilities() *protocol.DeviceCapabilities {
 		DeviceKey:       a.identity.PublicKey,
 		Fingerprint:     a.identity.Fingerprint,
 		E2EEKey:         a.identity.AgreementPublicKey,
+		E2EEFingerprint: a.identity.E2EEFingerprint(),
 		Terminal:        true,
 		Files:           true,
 		Agents:          len(a.cfg.Agents) > 0,

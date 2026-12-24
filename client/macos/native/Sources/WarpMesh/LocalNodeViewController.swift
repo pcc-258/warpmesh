@@ -9,6 +9,7 @@ final class LocalNodeViewController: NSViewController {
     private let nameField = field(placeholder: "MacBook")
     private let statusLabel = label("", size: 12, color: WMTheme.muted)
     private let deviceIDLabel = selectableLabel("", size: 11, mono: true)
+    private let e2eeLabel = selectableLabel("", size: 10.5, mono: true)
     private let noticeLabel = label("", size: 12, color: WMTheme.green)
     private let errorLabel = label("", size: 12, color: WMTheme.red)
     private let logView = NSTextView()
@@ -49,6 +50,7 @@ final class LocalNodeViewController: NSViewController {
             hstack([statusIcon, vstack([label("这台 Mac", size: 15, weight: .semibold), label("本机节点", size: 11, color: WMTheme.muted)], spacing: 2), spacer(), statusPill], spacing: 10),
             statusLabel,
             deviceIDLabel,
+            e2eeLabel,
             label("服务器  \(manager.server)    ·    名称  \(manager.name)", size: 11, color: WMTheme.muted),
             noticeLabel,
             errorLabel,
@@ -121,6 +123,9 @@ final class LocalNodeViewController: NSViewController {
         manager.refresh()
         statusLabel.stringValue = !manager.registered ? "尚未注册为 WarpMesh 节点" : (manager.running ? "已注册，节点运行中" : "已注册，节点已停止")
         deviceIDLabel.stringValue = manager.deviceID.isEmpty ? "" : "设备 ID  \(manager.deviceID)"
+        let fp = manager.e2eeFingerprint
+        e2eeLabel.stringValue = fp.isEmpty ? "" : "E2EE 指纹  \(fp)"
+        e2eeLabel.textColor = WMTheme.muted
         let pillColor: NSColor = manager.running ? WMTheme.green : (manager.registered ? WMTheme.yellow : WMTheme.muted)
         let statusText = !manager.registered ? "未注册" : (manager.running ? "运行中" : "已停止")
         statusPill.subviews.forEach { $0.removeFromSuperview() }

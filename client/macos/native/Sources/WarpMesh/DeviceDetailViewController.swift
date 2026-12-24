@@ -36,24 +36,28 @@ final class DeviceDetailViewController: NSViewController {
         if device.online, c?.terminal == true {
             actions.append(actionRow("终端", subtitle: "原生终端仿真器，直接输入和复制粘贴", symbol: "terminal", color: WMTheme.cyan) { [weak self] in
                 guard let self else { return }
+                guard DeviceTrust.confirm(device: self.device) else { return }
                 self.main?.showSession(TerminalViewController(model: self.model, device: self.device, main: self.main!))
             })
         }
         if device.online, c?.agents == true {
             actions.append(actionRow("Agent 工作台", subtitle: "Codex / DSH，原生终端会话", symbol: "sparkles", color: WMTheme.purple) { [weak self] in
                 guard let self else { return }
+                guard DeviceTrust.confirm(device: self.device) else { return }
                 self.main?.showSession(AgentViewController(model: self.model, device: self.device, main: self.main!))
             })
         }
         if device.online, c?.screenMedia == true {
             actions.append(actionRow("远程桌面", subtitle: "实时画面与远程输入（原型）", symbol: "display", color: WMTheme.blue) { [weak self] in
                 guard let self else { return }
+                guard DeviceTrust.confirm(device: self.device) else { return }
                 self.main?.showSession(ScreenMediaViewController(model: self.model, device: self.device, main: self.main!))
             })
         }
         if device.online, c?.files == true {
             actions.append(actionRow("文件", subtitle: "浏览节点目录、下载与上传文件", symbol: "folder", color: WMTheme.orange) { [weak self] in
                 guard let self else { return }
+                guard DeviceTrust.confirm(device: self.device) else { return }
                 self.main?.showSession(FilesViewController(model: self.model, device: self.device, main: self.main!))
             })
         }
@@ -77,7 +81,8 @@ final class DeviceDetailViewController: NSViewController {
             infoRow("运行用户", c?.runAs ?? "未知"),
             infoRow("用户目录", c?.home ?? "未知"),
             infoRow("权限边界", c?.privileged == true ? "管理员/root（继承该账户权限）" : "当前登录用户（继承该账户权限）"),
-            infoRow("配对指纹", c?.fingerprint ?? "未生成"),
+            infoRow("身份指纹", c?.fingerprint ?? "未生成"),
+            infoRow("E2EE 指纹", c?.e2eeFingerprint ?? "未生成"),
             infoRow("桌面提示", c?.screenMediaHint ?? c?.desktopHint ?? "无"),
         ], spacing: 7)
         info.addSubview(infoStack)

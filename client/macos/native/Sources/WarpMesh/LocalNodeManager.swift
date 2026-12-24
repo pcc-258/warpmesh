@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import CryptoKit
 
 @MainActor
 final class LocalNodeManager {
@@ -14,6 +15,20 @@ final class LocalNodeManager {
     var launchAgentURL: URL { home.appendingPathComponent("Library/LaunchAgents/com.pcc258.warpmesh.node.plist") }
 
     var autoStartEnabled: Bool { fm.fileExists(atPath: launchAgentURL.path) }
+
+    var e2eeFingerprint: String {
+        guard let data = try? Data(contentsOf: dataDir.appendingPathComponent("device-identity.json")),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let pub = obj["agreementPublicKey"] as? String,
+              let raw = Data(base64Encoded: pub) else { return "" }
+        let digest = SHA256.hash(data: raw)
+        let hex = digest.prefix(16).map { String(format: "%02X", $0) }.joined()
+        return stride(from: 0, to: hex.count, by: 4).map { i -> String in
+            let start = hex.index(hex.startIndex, offsetBy: i)
+            let end = hex.index(start, offsetBy: 4)
+            return String(hex[start..<end])
+        }.joined(separator: "-")
+    }
 
     var captureHelperPath: String {
         let p = home.appendingPathComponent(".local/bin/warpmesh-capture").path

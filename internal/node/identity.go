@@ -92,6 +92,41 @@ func fillAgreementKey(id *DeviceIdentity) error {
 	return nil
 }
 
+// E2EEFingerprint returns the out-of-band pairing fingerprint for the X25519
+// agreement key. Clients pin this value and refuse silent key changes.
+func (id DeviceIdentity) E2EEFingerprint() string {
+	raw, err := base64.StdEncoding.DecodeString(id.AgreementPublicKey)
+	if err != nil {
+		return ""
+	}
+	return identityFingerprint(raw)
+}
+
+// RotateE2EEKey replaces only the X25519 agreement keypair, keeping device
+// identity stable. Clients that pinned the old E2EE fingerprint must re-trust.
+func RotateE2EEKey(dataDir string) (DeviceIdentity, error) {
+	path := filepath.Join(dataDir, "device-identity.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return DeviceIdentity{}, err
+	}
+	var id DeviceIdentity
+	if err := json.Unmarshal(raw, &id); err != nil {
+		return DeviceIdentity{}, err
+	}
+	if err := fillAgreementKey(&id); err != nil {
+		return DeviceIdentity{}, err
+	}
+	out, err := json.MarshalIndent(id, "", "  ")
+	if err != nil {
+		return DeviceIdentity{}, err
+	}
+	if err := os.WriteFile(path, out, 0o600); err != nil {
+		return DeviceIdentity{}, err
+	}
+	return id, nil
+}
+
 func identityFingerprint(pub []byte) string {
 	sum := sha256.Sum256(pub)
 	hexed := strings.ToUpper(hex.EncodeToString(sum[:16]))
