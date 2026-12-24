@@ -33,7 +33,7 @@ jobs:
           ls -lh WarpMesh-macOS-arm64.dmg
           shasum -a 256 WarpMesh-macOS-arm64.dmg | tee WarpMesh-macOS-arm64.dmg.sha256
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: warpmesh-macos-dmg
           path: |
