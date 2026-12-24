@@ -258,7 +258,7 @@ func (a *Node) startWebRTCVideoMac(ctx context.Context, sessionID string, track 
 	}()
 	log.Printf("[webrtc-video] mac pipeline %dx%d %dfps bitrate=%d helper=%s", w, h, fps, bitrate, helper)
 	go func() {
-		defer encIn.Close()
+		defer func() { _ = encIn.Close() }()
 		if _, err := encIn.Write(first); err != nil {
 			return
 		}
