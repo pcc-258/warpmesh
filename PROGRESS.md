@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 11:31 CST
+> **最后更新：** 2026-12-24 11:42 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,13 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-24 11:40 Android v1.0.2 发布（E2EE + 柔化狐狸图标）
+
+- 版本 `1.0.2+3` 签名构建成功（run 51501141475），包含应用层 E2EE 的 Flutter 客户端实现与柔化狐狸图标。
+- GitHub Release v1.0.2（Latest）已发布，APK 91,035,172 字节，SHA-256 `f129a5771a03ccc85cb068a53d36c97b2d36e44cbd35ba177e770a82048ddca1`。
+- VPS 直链 `/downloads/warpmesh-workbench-android.apk` 已更新为 v1.0.2，返回 200 / 91,035,172 字节。
+- 手机端安装 v1.0.2 后，终端、Agent、远程桌面与原生 Mac 端之间走 E2EE；旧 v1.0.1 仍可用但明文兼容。
 
 ### 2026-12-24 11:30 应用层 E2EE：X25519 + HKDF + AES-256-GCM
 
