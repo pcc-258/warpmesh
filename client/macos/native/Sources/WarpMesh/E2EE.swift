@@ -27,6 +27,17 @@ final class E2EE {
         return combined.base64EncodedString()
     }
 
+    func encryptData(_ plaintext: Data) -> Data? {
+        guard let sealed = try? AES.GCM.seal(plaintext, using: symmetric) else { return nil }
+        return sealed.combined
+    }
+
+    func decrypt(data: Data) -> Data? {
+        guard let box = try? AES.GCM.SealedBox(combined: data),
+              let plain = try? AES.GCM.open(box, using: symmetric) else { return nil }
+        return plain
+    }
+
     func decrypt(base64: String) -> Data? {
         guard let data = Data(base64Encoded: base64),
               let box = try? AES.GCM.SealedBox(combined: data),

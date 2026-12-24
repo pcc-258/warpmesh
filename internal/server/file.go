@@ -75,6 +75,7 @@ func (s *Server) handleFileWS(w http.ResponseWriter, r *http.Request) {
 	// writes on one websocket are not allowed.
 	name := sanitizeName(r.URL.Query().Get("name"))
 	path := r.URL.Query().Get("path")
+	e2eePub := r.URL.Query().Get("e2eePub")
 	switch op {
 	case "upload":
 		if name == "" {
@@ -97,6 +98,7 @@ func (s *Server) handleFileWS(w http.ResponseWriter, r *http.Request) {
 			Name:      name,
 			Size:      queryInt64(r, "size", 0),
 			Path:      path,
+			E2EEPub:   e2eePub,
 		}); err != nil {
 			return
 		}
@@ -139,6 +141,8 @@ func (s *Server) handleFileWS(w http.ResponseWriter, r *http.Request) {
 				Type:      protocol.TypeFileChunk,
 				SessionID: sessionID,
 				Data:      protocol.EncodeData(raw),
+				Encrypted: e2eePub != "",
+				E2EEPub:   e2eePub,
 			}); err != nil {
 				endState = "failed"
 				return
@@ -151,6 +155,7 @@ func (s *Server) handleFileWS(w http.ResponseWriter, r *http.Request) {
 			Type:      protocol.TypeFileDownload,
 			SessionID: sessionID,
 			Path:      path,
+			E2EEPub:   e2eePub,
 		}); err != nil {
 			return
 		}

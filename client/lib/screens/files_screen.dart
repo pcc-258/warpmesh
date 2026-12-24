@@ -32,6 +32,7 @@ class _FilesScreenState extends State<FilesScreen> {
     _client = FilesClient(
       api: widget.controller.api,
       deviceId: widget.device.id,
+      e2eeKey: widget.device.capabilities.e2eeKey,
       onChanged: _onChanged,
     );
     _client.connect();

@@ -390,12 +390,20 @@ final class AgentViewController: NSViewController {
 
 // MARK: - Files
 
-func downloadFile(api: APIClient, deviceID: String, path: String) async throws -> Data {
-    let client = try await api.openWebSocket(device: deviceID, kind: "files", path: "/ws/file", query: ["op": "download", "path": path])
+func downloadFile(api: APIClient, deviceID: String, path: String, e2ee: E2EE? = nil) async throws -> Data {
+    var q = ["op": "download", "path": path]
+    if let e2ee { q["e2eePub"] = e2ee.publicKey }
+    let client = try await api.openWebSocket(device: deviceID, kind: "files", path: "/ws/file", query: q)
     return try await withCheckedThrowingContinuation { continuation in
         var buffer = Data()
         var finished = false
-        client.onBinary = { chunk in buffer.append(chunk) }
+        client.onBinary = { chunk in
+            if let e2ee {
+                if let plain = e2ee.decrypt(data: chunk) { buffer.append(plain) }
+            } else {
+                buffer.append(chunk)
+            }
+        }
         client.onText = { text in
             guard !finished, let obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
             if type == "file:done" {
@@ -415,10 +423,10 @@ func downloadFile(api: APIClient, deviceID: String, path: String) async throws -
     }
 }
 
-func uploadFile(api: APIClient, deviceID: String, directory: String, name: String, data: Data) async throws -> Void {
-    let client = try await api.openWebSocket(device: deviceID, kind: "files", path: "/ws/file", query: [
-        "op": "upload", "name": name, "path": directory, "size": String(data.count)
-    ])
+func uploadFile(api: APIClient, deviceID: String, directory: String, name: String, data: Data, e2ee: E2EE? = nil) async throws -> Void {
+    var query = ["op": "upload", "name": name, "path": directory, "size": String(data.count)]
+    if let e2ee { query["e2eePub"] = e2ee.publicKey }
+    let client = try await api.openWebSocket(device: deviceID, kind: "files", path: "/ws/file", query: query)
     return try await withCheckedThrowingContinuation { continuation in
         var finished = false
         client.onText = { text in
@@ -446,7 +454,12 @@ func uploadFile(api: APIClient, deviceID: String, directory: String, name: Strin
             let chunkSize = 64 * 1024
             while offset < data.count {
                 let end = min(offset + chunkSize, data.count)
-                client.sendBinary(data.subdata(in: offset..<end))
+                let chunk = data.subdata(in: offset..<end)
+                if let e2ee {
+                    if let enc = e2ee.encryptData(chunk) { client.sendBinary(enc) }
+                } else {
+                    client.sendBinary(chunk)
+                }
                 offset = end
                 try? await Task.sleep(nanoseconds: 4_000_000)
             }
@@ -460,6 +473,7 @@ final class FilesViewController: NSViewController {
     let device: ServerDevice
     weak var main: MainViewController?
     private var client: WebSocketClient?
+    private var e2ee: E2EE?
     private var roots: [FileEntry] = []
     private var entries: [FileEntry] = []
     private var currentPath = ""
@@ -557,11 +571,17 @@ final class FilesViewController: NSViewController {
     }
 
     private func connect() async {
+        e2ee = device.capabilities?.e2eeKey.flatMap { E2EE(devicePublicKeyBase64: $0) }
         do {
             let c = try await model.api.openWebSocket(device: device.id, kind: "files", path: "/ws/files")
             client = c
             c.onText = { [weak self] text in
-                guard let self, let obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
+                guard let self, var obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
+                if (obj["encrypted"] as? Bool) == true, let raw = obj["data"] as? String,
+                   let plain = self.e2ee?.decrypt(base64: raw),
+                   let decoded = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] {
+                    obj = decoded
+                }
                 switch type {
                 case "file:roots:result":
                     self.roots = Self.decode(obj["entries"])
@@ -580,7 +600,9 @@ final class FilesViewController: NSViewController {
             }
             c.onClosed = { [weak self] _ in self?.errorLabel.stringValue = "文件连接已断开"; self?.errorLabel.isHidden = false }
             c.connect()
-            c.sendJSON(["type": "file:roots"])
+            var rootsMsg: [String: Any] = ["type": "file:roots"]
+            if let e = e2ee { rootsMsg["e2eePub"] = e.publicKey }
+            c.sendJSON(rootsMsg)
         } catch {
             errorLabel.stringValue = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             errorLabel.isHidden = false
@@ -639,7 +661,9 @@ final class FilesViewController: NSViewController {
     private func list(_ path: String) {
         currentPath = path
         pathLabel.stringValue = path
-        client?.sendJSON(["type": "file:list", "path": path])
+        var msg: [String: Any] = ["type": "file:list", "path": path]
+        if let e = e2ee { msg["e2eePub"] = e.publicKey }
+        client?.sendJSON(msg)
     }
 
     private func parentPath() -> String? {
@@ -663,7 +687,7 @@ final class FilesViewController: NSViewController {
         Task { @MainActor in
             do {
                 let data = try Data(contentsOf: url)
-                try await uploadFile(api: model.api, deviceID: device.id, directory: currentPath, name: name, data: data)
+                try await uploadFile(api: model.api, deviceID: device.id, directory: currentPath, name: name, data: data, e2ee: e2ee)
                 noticeLabel.stringValue = "已上传：\(name)（\(formatBytes(Int64(data.count)))）"
                 noticeLabel.isHidden = false
                 list(currentPath)
@@ -678,7 +702,7 @@ final class FilesViewController: NSViewController {
         noticeLabel.isHidden = true
         Task { @MainActor in
             do {
-                let data = try await downloadFile(api: model.api, deviceID: device.id, path: entry.path)
+                let data = try await downloadFile(api: model.api, deviceID: device.id, path: entry.path, e2ee: e2ee)
                 let panel = NSSavePanel()
                 panel.nameFieldStringValue = entry.name
                 if panel.runModal() == .OK, let url = panel.url {

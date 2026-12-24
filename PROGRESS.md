@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 15:24 CST
+> **最后更新：** 2026-12-24 15:37 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -18,7 +18,7 @@
 | W3 | 唯一 Owner、细粒度 grants、用户管理、越权测试 | ✅ 完成 |
 | W4 | `screen-media` 远程桌面 | ✅ 可用原型完成：macOS JPEG 帧采集 + 输入注入 + Flutter/原生桌面页；WebRTC 视频轨为后续升级项 |
 | W5 | 文件、浏览器/媒体、Flutter Web 部署、设置、注册、更新、图标 | ✅ 完成：文件浏览/下载/上传、浏览器/媒体动作、Flutter Web 与原生 App、设置页、注册、更新源、图标；Android 固定签名 APK + GitHub Release v1.0.1 已发布 |
-| W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ◐ 设备身份密钥/配对指纹、CLI Header 迁移、X25519+AES-GCM 应用层 E2EE（终端/Agent/远程桌面，Node+原生 Mac+Flutter）已完成；文件传输载荷加密未做 |
+| W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ✅ 设备身份密钥/配对指纹、CLI Header 迁移、X25519+AES-GCM 应用层 E2EE 已覆盖终端/Agent/远程桌面/文件列表/文件上传/文件下载（Node+原生 Mac+Flutter） |
 
 图例：✅ 已完成当前范围　◐ 部分完成　☐ 未开始
 
@@ -95,6 +95,15 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 15:37 文件传输应用层 E2EE 完成
+
+- 文件列表/根目录：`/ws/files` 的 `file:list` / `file:roots` 携带 `e2eePub`，Node 将 `path/entries` JSON 用 AES-256-GCM 加密后放入 `data`（encrypted=true），客户端解密；原生 Files 页与 Flutter FilesClient 均已接入。
+- 文件下载：`/ws/file?op=download` 携带 `e2eePub`；Node `streamFileOn` 按 64KB 分块加密，中继只转发二进制密文帧；原生 `downloadFile`、Flutter `FilesClient.download` 解密后保存（Flutter 修复了异步解密与 file:done 的竞态）。
+- 文件上传：`/ws/file?op=upload` 携带 `e2eePub`；原生 `uploadFile` 发送加密二进制分块；relay 在 `file:upload:start`/`file:chunk` 透传 `E2EEPub/Encrypted`，Node 解密后写入文件。
+- relay server（file.go）与 Node 已重新编译部署；原生 App 已更新安装。
+- Go 端到端验证：roots encrypted=true 且解密含 /tmp；list encrypted=true 且含测试文件；下载内容正确；上传 42,000 字节后落盘内容正确。
+- 仍需下一次 Android APK 构建带入 Flutter 文件 E2EE。
 
 ### 2026-12-24 15:24 Android v1.0.3 发布 + CI 修复 + 依赖安全升级
 

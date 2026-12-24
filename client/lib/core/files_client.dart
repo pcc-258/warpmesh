@@ -6,17 +6,22 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api_client.dart';
 import 'models.dart';
+import 'e2ee_client.dart';
 
 class FilesClient {
   FilesClient({
     required this.api,
     required this.deviceId,
     required this.onChanged,
+    this.e2eeKey,
   });
 
   final ApiClient api;
   final String deviceId;
   final void Function() onChanged;
+  final String? e2eeKey;
+  E2EEClient? _e2ee;
+  Future<void> _incoming = Future.value();
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -46,6 +51,8 @@ class FilesClient {
         await channel.sink.close();
         return;
       }
+      _e2ee = await E2EEClient.create(e2eeKey);
+      if (_disposed) { await channel.sink.close(); return; }
       _channel = channel;
       _subscription = channel.stream.listen(
         _handleMessage,
@@ -53,7 +60,7 @@ class FilesClient {
         onError: _handleError,
       );
       connected = true;
-      _send({'type': 'file:roots'});
+      _send({'type': 'file:roots', if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
     } catch (e) {
       error = e is ApiException ? e.message : '文件连接失败，请检查设备是否在线';
     } finally {
@@ -64,15 +71,31 @@ class FilesClient {
 
   void _handleMessage(dynamic raw) {
     if (_disposed) return;
+    _incoming = _incoming.then((_) => _handleMessageAsync(raw));
+  }
+
+  Future<void> _handleMessageAsync(dynamic raw) async {
+    if (_disposed) return;
     try {
       final decoded = jsonDecode(
         raw is String ? raw : utf8.decode(raw as List<int>),
       );
       if (decoded is! Map<String, dynamic>) return;
+      var message = decoded;
+      if (message['encrypted'] == true) {
+        final enc = message['data'];
+        if (enc is String) {
+          final plain = await _e2ee?.decryptBase64(enc);
+          if (plain != null) {
+            final inner = jsonDecode(utf8.decode(plain));
+            if (inner is Map<String, dynamic>) message = inner;
+          }
+        }
+      }
       final type = decoded['type'] as String? ?? '';
       switch (type) {
         case 'file:roots:result':
-          final rawEntries = decoded['entries'];
+          final rawEntries = message['entries'];
           roots = rawEntries is List
               ? rawEntries
                     .whereType<Map<String, dynamic>>()
@@ -80,18 +103,18 @@ class FilesClient {
                     .toList(growable: false)
               : const [];
           if (roots.isNotEmpty) {
-            _send({'type': 'file:list', 'path': roots.first.path});
+            _send({'type': 'file:list', 'path': roots.first.path, if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
             loading = true;
           }
         case 'file:list:result':
-          final rawEntries = decoded['entries'];
+          final rawEntries = message['entries'];
           entries = rawEntries is List
               ? rawEntries
                     .whereType<Map<String, dynamic>>()
                     .map(RemoteFileEntry.fromJson)
                     .toList(growable: false)
               : const [];
-          currentPath = decoded['path'] as String?;
+          currentPath = message['path'] as String?;
           loading = false;
           error = null;
         case 'file:error':
@@ -138,7 +161,7 @@ class FilesClient {
     loading = true;
     error = null;
     onChanged();
-    _send({'type': 'file:list', 'path': path});
+    _send({'type': 'file:list', 'path': path, if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
   }
 
   void refresh() {
@@ -148,7 +171,7 @@ class FilesClient {
     } else if (connected) {
       loading = true;
       onChanged();
-      _send({'type': 'file:roots'});
+      _send({'type': 'file:roots', if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
     }
   }
 
@@ -159,16 +182,42 @@ class FilesClient {
         'device': deviceId,
         'op': 'download',
         'path': path,
+        if (_e2ee != null) 'e2eePub': _e2ee!.publicKey,
       }),
       protocols: [ticket.protocol],
     );
     final completer = Completer<Uint8List>();
-    final bytes = BytesBuilder(copy: false);
+    final chunks = <Uint8List>[];
     StreamSubscription<dynamic>? sub;
     Timer? timer;
+    var finishing = false;
     void finishError(String message) {
       if (completer.isCompleted) return;
       completer.completeError(ApiException(message));
+    }
+
+    Future<void> finishOk() async {
+      if (finishing || completer.isCompleted) return;
+      finishing = true;
+      timer?.cancel();
+      final bytes = BytesBuilder(copy: false);
+      for (final chunk in chunks) {
+        if (_e2ee != null) {
+          final plain = await _e2ee!.decryptBase64(base64Encode(chunk));
+          if (plain == null) {
+            finishError('文件内容解密失败');
+            sub?.cancel();
+            await channel.sink.close();
+            return;
+          }
+          bytes.add(plain);
+        } else {
+          bytes.add(chunk);
+        }
+      }
+      if (!completer.isCompleted) completer.complete(bytes.takeBytes());
+      await sub?.cancel();
+      await channel.sink.close();
     }
 
     timer = Timer(const Duration(seconds: 60), () {
@@ -185,12 +234,7 @@ class FilesClient {
             if (msg is Map<String, dynamic>) {
               final type = msg['type'] as String? ?? '';
               if (type == 'file:done') {
-                timer?.cancel();
-                if (!completer.isCompleted) {
-                  completer.complete(bytes.takeBytes());
-                }
-                sub?.cancel();
-                channel.sink.close();
+                unawaited(finishOk());
               } else if (type == 'file:error') {
                 timer?.cancel();
                 finishError((msg['error'] as String?) ?? '文件下载失败');
@@ -203,15 +247,15 @@ class FilesClient {
             finishError('文件下载响应格式异常');
           }
         } else if (raw is List<int>) {
-          bytes.add(raw);
+          chunks.add(Uint8List.fromList(raw));
         }
       },
       onDone: () {
-        timer?.cancel();
         if (!completer.isCompleted) {
-          if (bytes.length > 0) {
-            completer.complete(bytes.takeBytes());
+          if (chunks.isNotEmpty) {
+            unawaited(finishOk());
           } else {
+            timer?.cancel();
             finishError('文件下载连接已关闭');
           }
         }

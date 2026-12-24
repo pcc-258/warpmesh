@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -576,6 +577,7 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 	case protocol.TypeInputPointer, protocol.TypeInputKey, protocol.TypeInputText, protocol.TypeInputScroll:
 		return a.handleScreenMediaInput(msg)
 	case protocol.TypeFileUpload:
+		a.e2eeRemember(msg.SessionID, msg)
 		name := filepath.Base(msg.Name)
 		dir := filepath.Join(a.cfg.DataDir, "uploads")
 		if msg.Path != "" {
@@ -594,7 +596,13 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		}
 		return nil
 	case protocol.TypeFileChunk:
-		raw, err := protocol.DecodeData(msg.Data)
+		var raw []byte
+		var err error
+		if msg.Encrypted {
+			raw, err = a.e2eeDecrypt(&msg)
+		} else {
+			raw, err = protocol.DecodeData(msg.Data)
+		}
 		if err != nil {
 			a.mu.Lock()
 			f := a.uploads[msg.SessionID]
@@ -641,6 +649,7 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		}
 		return a.send(protocol.Message{Type: protocol.TypeFileDone, SessionID: msg.SessionID})
 	case protocol.TypeFileDownload:
+		a.e2eeRemember(msg.SessionID, msg)
 		// Stream in the background so a large transfer cannot block the control
 		// loop, which must keep answering server pings.
 		a.mu.Lock()
@@ -1073,9 +1082,16 @@ func (a *Node) streamFileOn(msg protocol.Message, ws *websocket.Conn) error {
 	for {
 		n, readErr := f.Read(buf)
 		if n > 0 {
+			payload := protocol.EncodeData(buf[:n])
+			encrypted := false
+			if enc, pub, ok := a.e2eeEncrypt(msg.SessionID, buf[:n]); ok {
+				payload = enc
+				encrypted = true
+				_ = pub
+			}
 			if err := send(protocol.Message{
 				Type: protocol.TypeFileChunk, SessionID: msg.SessionID,
-				Data: protocol.EncodeData(buf[:n]),
+				Data: payload, Encrypted: encrypted, E2EEPub: a.identity.AgreementPublicKey,
 			}); err != nil {
 				return err
 			}
@@ -1143,12 +1159,18 @@ func resolvePath(abs string) string {
 }
 
 func (a *Node) handleFileList(msg protocol.Message) error {
+	a.e2eeRemember(msg.SessionID, msg)
 	if !a.pathAllowed(msg.Path) {
 		return a.send(protocol.Message{Type: protocol.TypeFileError, SessionID: msg.SessionID, Error: "path is outside the allowed directories"})
 	}
 	entries, err := a.listDir(msg.Path)
 	if err != nil {
 		return a.send(protocol.Message{Type: protocol.TypeFileError, SessionID: msg.SessionID, Error: err.Error()})
+	}
+	if payload, err := json.Marshal(map[string]any{"path": msg.Path, "entries": entries}); err == nil {
+		if enc, pub, ok := a.e2eeEncrypt(msg.SessionID, payload); ok {
+			return a.send(protocol.Message{Type: protocol.TypeFileListResult, SessionID: msg.SessionID, Data: enc, Encrypted: true, E2EEPub: pub})
+		}
 	}
 	return a.send(protocol.Message{Type: protocol.TypeFileListResult, SessionID: msg.SessionID, Path: msg.Path, Entries: entries})
 }
@@ -1212,9 +1234,15 @@ func (a *Node) handleFileRename(msg protocol.Message) error {
 }
 
 func (a *Node) handleFileRoots(msg protocol.Message) error {
+	a.e2eeRemember(msg.SessionID, msg)
 	roots := make([]protocol.FileEntry, 0, len(a.cfg.AllowPaths))
 	for _, root := range a.cfg.AllowPaths {
 		roots = append(roots, protocol.FileEntry{Name: root, Path: root, IsDir: true})
+	}
+	if payload, err := json.Marshal(map[string]any{"entries": roots}); err == nil {
+		if enc, pub, ok := a.e2eeEncrypt(msg.SessionID, payload); ok {
+			return a.send(protocol.Message{Type: protocol.TypeFileRootsResult, SessionID: msg.SessionID, Data: enc, Encrypted: true, E2EEPub: pub})
+		}
 	}
 	return a.send(protocol.Message{Type: protocol.TypeFileRootsResult, SessionID: msg.SessionID, Entries: roots})
 }
