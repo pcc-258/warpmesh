@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 18:33 CST
+> **最后更新：** 2026-12-24 18:42 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-24 19:00 Control Agent + Things 扩展点设计落地
+
+- 新增 `internal/things` 可编译包与测试：Thing/Locator/Manifest 模型、in-process Adapter/ThingSession SPI、JSON 持久化 Registry（无 secrets）、ScopedPolicy（Actor/Consent/ArgsHash/风险分级/sensitive scopes）、Gateway（Register/Invoke/audit/SecretStore）、stdio JSON-RPC 跨语言 adapter host（manifest/discover/pair/open/invoke/snapshot/close）。
+- 新增 `docs/things-extension.md`：总控 Agent 架构、设备模型、适配器协议、LAN 发现/网关代控/PC egress 流程、权限与两阶段安全、适配路由器/门锁/汽车/空调路线与接入清单。
+- 测试 `go test ./internal/things` 通过（含锁解锁 consent 绑定、单次使用、陌生人拒绝、注册表重载）。
 
 ### 2026-12-24 18:33 DSH Web GUI 反向代理（relay 端到端）
 
