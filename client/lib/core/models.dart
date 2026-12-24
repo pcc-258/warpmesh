@@ -10,6 +10,7 @@ class DeviceCapabilities {
     this.desktopHint,
     this.agentsHint,
     this.screenMediaHint,
+    this.e2eeKey,
   });
 
   final bool terminal;
@@ -22,6 +23,7 @@ class DeviceCapabilities {
   final String? desktopHint;
   final String? agentsHint;
   final String? screenMediaHint;
+  final String? e2eeKey;
 
   factory DeviceCapabilities.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const DeviceCapabilities();
@@ -36,6 +38,7 @@ class DeviceCapabilities {
       desktopHint: json['desktopHint'] as String?,
       agentsHint: json['agentsHint'] as String?,
       screenMediaHint: json['screenMediaHint'] as String?,
+      e2eeKey: json['e2eeKey'] as String?,
     );
   }
 }

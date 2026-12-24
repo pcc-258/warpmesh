@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api_client.dart';
+import 'e2ee_client.dart';
 
 class TerminalClient {
   TerminalClient({
@@ -11,6 +12,7 @@ class TerminalClient {
     required this.deviceId,
     required this.onChanged,
     this.onOutput,
+    this.e2eeKey,
   }) {
     _rawBytes = StreamController<List<int>>();
     _decoded = const Utf8Decoder(allowMalformed: true)
@@ -24,6 +26,9 @@ class TerminalClient {
   final String deviceId;
   final void Function() onChanged;
   final void Function(String text)? onOutput;
+  final String? e2eeKey;
+  E2EEClient? _e2ee;
+  Future<void> _incoming = Future.value();
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -59,6 +64,8 @@ class TerminalClient {
         await channel.sink.close();
         return;
       }
+      _e2ee = await E2EEClient.create(e2eeKey);
+      if (_disposed) { await channel.sink.close(); return; }
       _channel = channel;
       _subscription = channel.stream.listen(
         _handleMessage,
@@ -66,6 +73,7 @@ class TerminalClient {
         onError: _handleError,
       );
       connected = true;
+      _sendResize(cols, rows);
     } catch (e) {
       error = e is ApiException ? e.message : '终端连接失败，请检查设备是否在线';
     } finally {
@@ -76,6 +84,11 @@ class TerminalClient {
 
   void _handleMessage(dynamic raw) {
     if (_disposed) return;
+    _incoming = _incoming.then((_) => _handleMessageAsync(raw));
+  }
+
+  Future<void> _handleMessageAsync(dynamic raw) async {
+    if (_disposed) return;
     try {
       final decoded = jsonDecode(
         raw is String ? raw : utf8.decode(raw as List<int>),
@@ -84,9 +97,9 @@ class TerminalClient {
       final type = decoded['type'] as String? ?? '';
       switch (type) {
         case 'terminal:output':
-          final data = decoded['data'] as String?;
+          final data = await openSessionPayload(_e2ee, decoded);
           if (data != null && data.isNotEmpty) {
-            _rawBytes.add(base64Decode(data));
+            _rawBytes.add(data);
           }
         case 'terminal:exit':
           exited = true;
@@ -121,9 +134,21 @@ class TerminalClient {
   }
 
   void sendRaw(String data) {
+    if (data.isEmpty) return;
+    unawaited(_sendInput(data));
+  }
+
+  Future<void> _sendInput(String data) async {
     final channel = _channel;
-    if (channel == null || !connected || data.isEmpty) return;
-    channel.sink.add(jsonEncode({'type': 'terminal:input', 'data': data}));
+    if (channel == null || !connected) return;
+    Map<String, dynamic> payload;
+    if (_e2ee != null) {
+      payload = {'type': 'terminal:input', ...await _e2ee!.payloadFields(data)};
+    } else {
+      payload = {'type': 'terminal:input', 'data': data};
+    }
+    if (_disposed) return;
+    channel.sink.add(jsonEncode(payload));
   }
 
   void sendLine(String text) {
@@ -137,11 +162,18 @@ class TerminalClient {
   void resize(int newCols, int newRows) {
     cols = newCols;
     rows = newRows;
+    _sendResize(cols, rows);
+  }
+
+  void _sendResize(int newCols, int newRows) {
     final channel = _channel;
     if (channel == null || !connected) return;
-    channel.sink.add(
-      jsonEncode({'type': 'terminal:resize', 'cols': cols, 'rows': rows}),
-    );
+    channel.sink.add(jsonEncode({
+      'type': 'terminal:resize',
+      'cols': newCols,
+      'rows': newRows,
+      if (_e2ee != null) 'e2eePub': _e2ee!.publicKey,
+    }));
   }
 
   Future<void> dispose() async {

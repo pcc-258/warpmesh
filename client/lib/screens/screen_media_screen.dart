@@ -32,6 +32,7 @@ class _ScreenMediaScreenState extends State<ScreenMediaScreen> {
     _client = ScreenMediaClient(
       api: widget.controller.api,
       deviceId: widget.device.id,
+      e2eeKey: widget.device.capabilities.e2eeKey,
       onChanged: _onChanged,
     );
     _client.connect();

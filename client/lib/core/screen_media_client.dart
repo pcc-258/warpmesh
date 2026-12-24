@@ -5,17 +5,22 @@ import 'dart:typed_data';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api_client.dart';
+import 'e2ee_client.dart';
 
 class ScreenMediaClient {
   ScreenMediaClient({
     required this.api,
     required this.deviceId,
     required this.onChanged,
+    this.e2eeKey,
   });
 
   final ApiClient api;
   final String deviceId;
   final void Function() onChanged;
+  final String? e2eeKey;
+  E2EEClient? _e2ee;
+  Future<void> _incoming = Future.value();
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -43,6 +48,8 @@ class ScreenMediaClient {
         await channel.sink.close();
         return;
       }
+      _e2ee = await E2EEClient.create(e2eeKey);
+      if (_disposed) { await channel.sink.close(); return; }
       _channel = channel;
       _subscription = channel.stream.listen(
         _handleMessage,
@@ -55,6 +62,7 @@ class ScreenMediaClient {
         'displayId': 'main',
         'maxFps': 24, 'qualityMode': 'clarity',
         'width': 1440,
+        if (_e2ee != null) 'e2eePub': _e2ee!.publicKey,
       });
     } catch (e) {
       error = e is ApiException ? e.message : '远程桌面连接失败，请检查设备是否在线';
@@ -66,6 +74,11 @@ class ScreenMediaClient {
 
   void _handleMessage(dynamic raw) {
     if (_disposed) return;
+    _incoming = _incoming.then((_) => _handleMessageAsync(raw));
+  }
+
+  Future<void> _handleMessageAsync(dynamic raw) async {
+    if (_disposed) return;
     try {
       final decoded = jsonDecode(
         raw is String ? raw : utf8.decode(raw as List<int>),
@@ -74,9 +87,10 @@ class ScreenMediaClient {
       final type = decoded['type'] as String? ?? '';
       switch (type) {
         case 'screen-media:frame':
-          final data = decoded['data'] as String?;
-          if (data != null && data.isNotEmpty) {
-            frame = base64Decode(data);
+          final bytes = await openSessionPayload(_e2ee, decoded);
+          if (_disposed) return;
+          if (bytes != null && bytes.isNotEmpty) {
+            frame = bytes;
             frameCount++;
             error = null;
           }
@@ -132,11 +146,23 @@ class ScreenMediaClient {
 
   void sendText(String text) {
     if (text.isEmpty) return;
-    _send({'type': 'input:text', 'data': text});
+    unawaited(_sendEncrypted('input:text', text));
   }
 
   void sendKey(String key) {
-    _send({'type': 'input:key', 'data': key});
+    unawaited(_sendEncrypted('input:key', key));
+  }
+
+  Future<void> _sendEncrypted(String type, String plaintext) async {
+    final channel = _channel;
+    if (_disposed || channel == null || !connected) return;
+    Map<String, dynamic> payload;
+    if (_e2ee != null) {
+      payload = {'type': type, ...await _e2ee!.payloadFields(plaintext)};
+    } else {
+      payload = {'type': type, 'data': plaintext};
+    }
+    channel.sink.add(jsonEncode(payload));
   }
 
   void sendScroll(double dx, double dy) {

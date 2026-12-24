@@ -1,6 +1,7 @@
 package node
 
 import (
+	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -16,9 +17,11 @@ import (
 // leaves the node's data directory; the fingerprint can be compared out of
 // band to confirm the node before trusting it for app-layer encryption.
 type DeviceIdentity struct {
-	PublicKey   string `json:"publicKey"`
-	PrivateKey  string `json:"privateKey"`
-	Fingerprint string `json:"fingerprint"`
+	PublicKey           string `json:"publicKey"`
+	PrivateKey          string `json:"privateKey"`
+	Fingerprint         string `json:"fingerprint"`
+	AgreementPublicKey  string `json:"agreementPublicKey,omitempty"`
+	AgreementPrivateKey string `json:"agreementPrivateKey,omitempty"`
 }
 
 func loadOrCreateDeviceIdentity(dataDir string) (DeviceIdentity, error) {
@@ -29,9 +32,22 @@ func loadOrCreateDeviceIdentity(dataDir string) (DeviceIdentity, error) {
 	if raw, err := os.ReadFile(path); err == nil {
 		var id DeviceIdentity
 		if json.Unmarshal(raw, &id) == nil && id.PublicKey != "" && id.PrivateKey != "" {
+			changed := false
 			if id.Fingerprint == "" {
 				pub, _ := base64.RawStdEncoding.DecodeString(id.PublicKey)
 				id.Fingerprint = identityFingerprint(pub)
+				changed = true
+			}
+			if id.AgreementPublicKey == "" || id.AgreementPrivateKey == "" {
+				if err := fillAgreementKey(&id); err != nil {
+					return DeviceIdentity{}, err
+				}
+				changed = true
+			}
+			if changed {
+				if raw, err := json.MarshalIndent(id, "", "  "); err == nil {
+					_ = os.WriteFile(path, raw, 0o600)
+				}
 			}
 			return id, nil
 		}
@@ -55,11 +71,25 @@ func generateDeviceIdentity() (DeviceIdentity, error) {
 	if err != nil {
 		return DeviceIdentity{}, err
 	}
-	return DeviceIdentity{
+	id := DeviceIdentity{
 		PublicKey:   base64.RawStdEncoding.EncodeToString(pub),
 		PrivateKey:  base64.RawStdEncoding.EncodeToString(priv),
 		Fingerprint: identityFingerprint(pub),
-	}, nil
+	}
+	if err := fillAgreementKey(&id); err != nil {
+		return DeviceIdentity{}, err
+	}
+	return id, nil
+}
+
+func fillAgreementKey(id *DeviceIdentity) error {
+	priv, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		return err
+	}
+	id.AgreementPrivateKey = base64.StdEncoding.EncodeToString(priv.Bytes())
+	id.AgreementPublicKey = base64.StdEncoding.EncodeToString(priv.PublicKey().Bytes())
+	return nil
 }
 
 func identityFingerprint(pub []byte) string {

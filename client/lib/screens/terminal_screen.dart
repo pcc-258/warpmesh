@@ -45,6 +45,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     _client = TerminalClient(
       api: widget.controller.api,
       deviceId: widget.device.id,
+      e2eeKey: widget.device.capabilities.e2eeKey,
       onChanged: _onChanged,
       onOutput: (text) {
         _terminal.write(text);

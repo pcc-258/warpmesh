@@ -5,6 +5,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api_client.dart';
 import 'models.dart';
+import 'e2ee_client.dart';
 
 /// Transport for one /ws/agent connection. The control plane authenticates the
 /// session, issues a single-use ticket and routes messages to the target node.
@@ -15,6 +16,7 @@ class AgentClient {
     required this.onChanged,
     this.onOutput,
     this.onReset,
+    this.e2eeKey,
   }) {
     _rawBytes = StreamController<List<int>>();
     _decoded = const Utf8Decoder(allowMalformed: true)
@@ -29,6 +31,9 @@ class AgentClient {
   final void Function() onChanged;
   final void Function(String text)? onOutput;
   final void Function()? onReset;
+  final String? e2eeKey;
+  E2EEClient? _e2ee;
+  Future<void> _incoming = Future.value();
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -63,6 +68,8 @@ class AgentClient {
         await channel.sink.close();
         return;
       }
+      _e2ee = await E2EEClient.create(e2eeKey);
+      if (_disposed) { await channel.sink.close(); return; }
       _channel = channel;
       _subscription = channel.stream.listen(
         _handleMessage,
@@ -70,7 +77,7 @@ class AgentClient {
         onError: _handleError,
       );
       connected = true;
-      _send({'type': 'agent:list', 'sessionId': ''});
+      _send({'type': 'agent:list', 'sessionId': '', if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
     } catch (e) {
       error = e is ApiException ? e.message : 'Agent 连接失败，请检查设备是否在线';
     } finally {
@@ -80,6 +87,11 @@ class AgentClient {
   }
 
   void _handleMessage(dynamic raw) {
+    if (_disposed) return;
+    _incoming = _incoming.then((_) => _handleMessageAsync(raw));
+  }
+
+  Future<void> _handleMessageAsync(dynamic raw) async {
     if (_disposed) return;
     try {
       final decoded = jsonDecode(
@@ -109,10 +121,8 @@ class AgentClient {
           activeAgentName = (message['agentName'] as String?) ?? activeAgentId;
           error = null;
         case 'agent:output':
-          final rawData = message['data'] as String?;
-          if (rawData != null && rawData.isNotEmpty) {
-            _rawBytes.add(base64Decode(rawData));
-          }
+          final bytes = await openSessionPayload(_e2ee, message);
+          if (bytes != null && bytes.isNotEmpty) _rawBytes.add(bytes);
           final seq = message['seq'];
           if (seq is num) lastSeq = seq.toInt();
         case 'agent:exit':
@@ -185,23 +195,37 @@ class AgentClient {
       'path': '',
       'cols': cols,
       'rows': rows,
+      if (_e2ee != null) 'e2eePub': _e2ee!.publicKey,
     });
     onChanged();
   }
 
   void sendInput(String text) {
     if (!running) return;
-    _send({'type': 'agent:input', 'data': '$text\n'});
+    unawaited(_sendEncrypted('agent:input', '$text\n'));
   }
 
   void sendRaw(String data) {
     if (!running || data.isEmpty) return;
-    _send({'type': 'agent:input', 'data': data});
+    unawaited(_sendEncrypted('agent:input', data));
   }
 
   void resize(int cols, int rows) {
     if (!running) return;
-    _send({'type': 'agent:resize', 'cols': cols, 'rows': rows});
+    _send({'type': 'agent:resize', 'cols': cols, 'rows': rows, if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
+  }
+
+  Future<void> _sendEncrypted(String type, String plaintext) async {
+    if (_disposed) return;
+    final channel = _channel;
+    if (channel == null || !connected) return;
+    Map<String, dynamic> payload;
+    if (_e2ee != null) {
+      payload = {'type': type, ...await _e2ee!.payloadFields(plaintext)};
+    } else {
+      payload = {'type': type, 'data': plaintext};
+    }
+    channel.sink.add(jsonEncode(payload));
   }
 
   void interrupt() {

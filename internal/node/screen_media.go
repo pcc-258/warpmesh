@@ -46,6 +46,7 @@ func (a *Node) handleScreenMediaStart(msg protocol.Message) error {
 		}
 	}
 	a.stopMediaStream(msg.SessionID)
+	a.e2eeRemember(msg.SessionID, msg)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	a.mediaStreams[msg.SessionID] = cancel
@@ -166,7 +167,11 @@ func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, 
 			return
 		}
 		started := time.Now()
-		if err := a.send(protocol.Message{
+		if enc, pub, ok := a.e2eeEncrypt(sessionID, frame); ok {
+			if err := a.send(protocol.Message{Type: protocol.TypeScreenMediaFrame, SessionID: sessionID, Data: enc, Encrypted: true, E2EEPub: pub}); err != nil {
+				return
+			}
+		} else if err := a.send(protocol.Message{
 			Type:      protocol.TypeScreenMediaFrame,
 			SessionID: sessionID,
 			Data:      protocol.EncodeData(frame),
@@ -246,6 +251,7 @@ func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, 
 	}
 }
 func (a *Node) stopMediaStream(sessionID string) {
+	a.e2eeForget(sessionID)
 	a.mu.Lock()
 	cancel := a.mediaStreams[sessionID]
 	delete(a.mediaStreams, sessionID)
@@ -294,7 +300,11 @@ func (a *Node) captureScreenLoop(ctx context.Context, sessionID string, maxFPS, 
 		if ctx.Err() != nil {
 			return
 		}
-		if err := a.send(protocol.Message{
+		if enc, pub, ok := a.e2eeEncrypt(sessionID, jpeg); ok {
+			if err := a.send(protocol.Message{Type: protocol.TypeScreenMediaFrame, SessionID: sessionID, Data: enc, Encrypted: true, E2EEPub: pub}); err != nil {
+				return
+			}
+		} else if err := a.send(protocol.Message{
 			Type:      protocol.TypeScreenMediaFrame,
 			SessionID: sessionID,
 			Data:      protocol.EncodeData(jpeg),
@@ -490,6 +500,13 @@ func (a *Node) closeScreenMedia(sessionID string) {
 }
 
 func (a *Node) handleScreenMediaInput(msg protocol.Message) error {
+	if msg.Encrypted || (msg.E2EEPub != "" && msg.Type == protocol.TypeInputText) {
+		if plain, derr := a.e2eeDecrypt(&msg); derr == nil {
+			msg.Data = string(plain)
+		} else if msg.Encrypted {
+			return nil
+		}
+	}
 	if a.cfg.InputHelper == "" || runtime.GOOS != "darwin" {
 		return a.send(protocol.Message{
 			Type:      protocol.TypeScreenMediaError,

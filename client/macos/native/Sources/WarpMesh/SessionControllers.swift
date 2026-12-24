@@ -59,6 +59,7 @@ final class TerminalViewController: NSViewController {
     weak var main: MainViewController?
     let bridge = TerminalBridge()
     private var client: WebSocketClient?
+    private var e2ee: E2EE?
     private var connected = false
     private var connecting = false
     private let statusLabel = label("未连接", size: 11, weight: .semibold, color: WMTheme.muted)
@@ -113,10 +114,16 @@ final class TerminalViewController: NSViewController {
         ])
         bridge.onInput = { [weak self] data in
             let text = String(decoding: data, as: UTF8.self)
-            self?.client?.sendJSON(["type": "terminal:input", "data": text])
+            guard let self else { return }
+            var msg: [String: Any] = ["type": "terminal:input"]
+            if let e = self.e2ee { msg.merge(e.payloadFields(text)) { _, b in b } } else { msg["data"] = text }
+            self.client?.sendJSON(msg)
         }
         bridge.onResize = { [weak self] cols, rows in
-            self?.client?.sendJSON(["type": "terminal:resize", "cols": cols, "rows": rows])
+            guard let self else { return }
+            var msg: [String: Any] = ["type": "terminal:resize", "cols": cols, "rows": rows]
+            if let e = self.e2ee { msg["e2eePub"] = e.publicKey }
+            self.client?.sendJSON(msg)
         }
     }
 
@@ -137,6 +144,7 @@ final class TerminalViewController: NSViewController {
     private func connect() async {
         connecting = true
         updateStatus("连接中", color: WMTheme.yellow)
+        e2ee = device.capabilities?.e2eeKey.flatMap { E2EE(devicePublicKeyBase64: $0) }
         do {
             let c = try await model.api.openWebSocket(device: device.id, kind: "terminal", path: "/ws/terminal", query: ["cols": "100", "rows": "30"])
             client = c
@@ -144,7 +152,7 @@ final class TerminalViewController: NSViewController {
                 guard let self, let obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
                 switch type {
                 case "terminal:output":
-                    if let raw = obj["data"] as? String, let data = Data(base64Encoded: raw) { self.bridge.feed(data) }
+                    if let data = openSessionData(self.e2ee, obj) { self.bridge.feed(data) }
                 case "terminal:exit":
                     self.connected = false
                     self.bridge.feed("\r\n[终端已退出]\r\n")
@@ -160,6 +168,7 @@ final class TerminalViewController: NSViewController {
                 if let message, !message.isEmpty { self?.showError("终端连接已断开") }
             }
             c.connect()
+            if let e = e2ee { c.sendJSON(["type": "terminal:resize", "cols": 100, "rows": 30, "e2eePub": e.publicKey]) }
             connected = true
             errorLabel.isHidden = true
             updateStatus("已连接", color: WMTheme.green)
@@ -189,6 +198,7 @@ final class AgentViewController: NSViewController {
     weak var main: MainViewController?
     let bridge = TerminalBridge()
     private var client: WebSocketClient?
+    private var e2ee: E2EE?
     private var agents: [AgentInfo] = []
     private var activeAgent: AgentInfo?
     private var running = false
@@ -263,10 +273,16 @@ final class AgentViewController: NSViewController {
         ])
         bridge.onInput = { [weak self] data in
             let text = String(decoding: data, as: UTF8.self)
-            self?.client?.sendJSON(["type": "agent:input", "data": text])
+            guard let self else { return }
+            var msg: [String: Any] = ["type": "agent:input"]
+            if let e = self.e2ee { msg.merge(e.payloadFields(text)) { _, b in b } } else { msg["data"] = text }
+            self.client?.sendJSON(msg)
         }
         bridge.onResize = { [weak self] cols, rows in
-            self?.client?.sendJSON(["type": "agent:resize", "cols": cols, "rows": rows])
+            guard let self else { return }
+            var msg: [String: Any] = ["type": "agent:resize", "cols": cols, "rows": rows]
+            if let e = self.e2ee { msg["e2eePub"] = e.publicKey }
+            self.client?.sendJSON(msg)
         }
     }
 
@@ -281,6 +297,7 @@ final class AgentViewController: NSViewController {
 
     @MainActor
     private func connect() async {
+        e2ee = device.capabilities?.e2eeKey.flatMap { E2EE(devicePublicKeyBase64: $0) }
         do {
             let c = try await model.api.openWebSocket(device: device.id, kind: "agent", path: "/ws/agent")
             client = c
@@ -298,7 +315,7 @@ final class AgentViewController: NSViewController {
                 case "agent:started":
                     self.starting = false; self.running = true; self.updateStatus()
                 case "agent:output":
-                    if let raw = obj["data"] as? String, let data = Data(base64Encoded: raw) { self.bridge.feed(data) }
+                    if let data = openSessionData(self.e2ee, obj) { self.bridge.feed(data) }
                 case "agent:exit":
                     self.running = false; self.starting = false
                     self.bridge.feed("\r\n[进程已退出]\r\n")
@@ -359,7 +376,9 @@ final class AgentViewController: NSViewController {
         activeAgent = agent
         starting = true
         errorLabel.isHidden = true
-        client.sendJSON(["type": "agent:start", "agentId": agent.id, "path": "", "cols": 110, "rows": 32])
+        var startMsg: [String: Any] = ["type": "agent:start", "agentId": agent.id, "path": "", "cols": 110, "rows": 32]
+        if let e = e2ee { startMsg["e2eePub"] = e.publicKey }
+        client.sendJSON(startMsg)
         updateStatus()
     }
     private func closeAgent() {
@@ -711,6 +730,7 @@ final class RemoteImageView: NSImageView {
 }
 
 final class ScreenMediaViewController: NSViewController {
+    private var e2ee: E2EE?
     let model: AppModel
     let device: ServerDevice
     weak var main: MainViewController?
@@ -758,9 +778,9 @@ final class ScreenMediaViewController: NSViewController {
         textField.heightAnchor.constraint(equalToConstant: 30).isActive = true
         textField.onSubmit = { [weak self] in self?.sendText() }
         let sendBtn = ClosureButton(title: "发送") { [weak self] in self?.sendText() }
-        let enter = ClosureButton(title: "Enter") { [weak self] in self?.client?.sendJSON(["type": "input:key", "data": "enter"]) }
-        let esc = ClosureButton(title: "Esc") { [weak self] in self?.client?.sendJSON(["type": "input:key", "data": "escape"]) }
-        let tab = ClosureButton(title: "Tab") { [weak self] in self?.client?.sendJSON(["type": "input:key", "data": "tab"]) }
+        let enter = ClosureButton(title: "Enter") { [weak self] in self?.sendScreenKey("enter") }
+        let esc = ClosureButton(title: "Esc") { [weak self] in self?.sendScreenKey("escape") }
+        let tab = ClosureButton(title: "Tab") { [weak self] in self?.sendScreenKey("tab") }
         let bottom = hstack([textField, sendBtn, enter, esc, tab], spacing: 6)
         let stack = vstack([header, errorLabel, imageView, bottom], spacing: 8)
         view.addSubview(stack)
@@ -787,6 +807,7 @@ final class ScreenMediaViewController: NSViewController {
     }
 
     private func connect() async {
+        e2ee = device.capabilities?.e2eeKey.flatMap { E2EE(devicePublicKeyBase64: $0) }
         do {
             let c = try await model.api.openWebSocket(device: device.id, kind: "screen-media", path: "/ws/screen-media")
             client = c
@@ -794,7 +815,7 @@ final class ScreenMediaViewController: NSViewController {
                 guard let self, let obj = parseJSONObject(text), let type = obj["type"] as? String else { return }
                 switch type {
                 case "screen-media:frame":
-                    if let raw = obj["data"] as? String, let data = Data(base64Encoded: raw), let img = NSImage(data: data) {
+                    if let data = openSessionData(self.e2ee, obj), let img = NSImage(data: data) {
                         self.imageView.image = img
                         self.frames += 1
                         self.statusLabel.stringValue = "已连接 · \(self.frames) 帧"
@@ -811,7 +832,9 @@ final class ScreenMediaViewController: NSViewController {
                 self?.statusLabel.textColor = WMTheme.muted
             }
             c.connect()
-            c.sendJSON(["type": "screen-media:start", "displayId": "main", "maxFps": AppPreferences.screenFps, "width": AppPreferences.screenMaxWidth, "qualityMode": AppPreferences.qualityMode])
+            var start: [String: Any] = ["type": "screen-media:start", "displayId": "main", "maxFps": AppPreferences.screenFps, "width": AppPreferences.screenMaxWidth, "qualityMode": AppPreferences.qualityMode]
+            if let e = e2ee { start["e2eePub"] = e.publicKey }
+            c.sendJSON(start)
             statusLabel.stringValue = "已连接"
             statusLabel.textColor = WMTheme.green
         } catch {
@@ -820,10 +843,26 @@ final class ScreenMediaViewController: NSViewController {
         }
     }
 
+    private func sendScreenKey(_ key: String) {
+        if let e = e2ee {
+            var msg: [String: Any] = ["type": "input:key"]
+            msg.merge(e.payloadFields(key)) { _, b in b }
+            client?.sendJSON(msg)
+        } else {
+            client?.sendJSON(["type": "input:key", "data": key])
+        }
+    }
+
     private func sendText() {
         let t = textField.stringValue
         if !t.isEmpty {
-            client?.sendJSON(["type": "input:text", "data": t])
+            if let e = e2ee {
+                var msg: [String: Any] = ["type": "input:text"]
+                msg.merge(e.payloadFields(t)) { _, b in b }
+                client?.sendJSON(msg)
+            } else {
+                client?.sendJSON(["type": "input:text", "data": t])
+            }
             textField.stringValue = ""
         }
     }

@@ -110,7 +110,19 @@ func (a *Node) handleAgentStart(msg protocol.Message) error {
 	if spec.Kind != "pty" {
 		return a.sendAgentError(msg, fmt.Errorf("agent kind %q is not implemented", spec.Kind))
 	}
-	session, err := startProcessSession(func(m protocol.Message) error { return a.send(m) }, msg.SessionID, ProcessSpec{
+	a.e2eeRemember(msg.SessionID, msg)
+	session, err := startProcessSession(func(m protocol.Message) error {
+		if m.Type == protocol.TypeAgentOutput {
+			if raw, derr := protocol.DecodeData(m.Data); derr == nil {
+				if enc, pub, ok := a.e2eeEncrypt(msg.SessionID, raw); ok {
+					m.Data = enc
+					m.Encrypted = true
+					m.E2EEPub = pub
+				}
+			}
+		}
+		return a.send(m)
+	}, msg.SessionID, ProcessSpec{
 		Argv:       append([]string(nil), spec.Command...),
 		Cwd:        cwd,
 		Cols:       msg.Cols,
@@ -148,10 +160,19 @@ func (a *Node) handleAgentInput(msg protocol.Message) error {
 	if session == nil {
 		return a.sendAgentError(msg, errors.New("agent session is not running"))
 	}
-	return session.Input(msg.Data)
+	data := msg.Data
+	if msg.Encrypted || msg.E2EEPub != "" {
+		plain, derr := a.e2eeDecrypt(&msg)
+		if derr != nil {
+			return a.sendAgentError(msg, derr)
+		}
+		data = string(plain)
+	}
+	return session.Input(data)
 }
 
 func (a *Node) handleAgentResize(msg protocol.Message) error {
+	a.e2eeRemember(msg.SessionID, msg)
 	if session := a.agentSession(msg.SessionID); session != nil {
 		return session.Resize(msg.Cols, msg.Rows)
 	}
@@ -171,6 +192,7 @@ func (a *Node) handleAgentClose(msg protocol.Message) error {
 	session := a.agentSessions[msg.SessionID]
 	delete(a.agentSessions, msg.SessionID)
 	a.mu.Unlock()
+	a.e2eeForget(msg.SessionID)
 	if session != nil {
 		return session.Close()
 	}

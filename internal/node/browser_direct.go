@@ -265,6 +265,10 @@ func (a *Node) sendTerminalOutput(sessionID string, data []byte) {
 			a.failBrowserDirect(sessionID, "terminal", "terminal data channel failed: "+err.Error())
 		}
 	}
+	if enc, pub, ok := a.e2eeEncrypt(sessionID, data); ok {
+		_ = a.send(protocol.Message{Type: protocol.TypeTermOutput, SessionID: sessionID, Data: enc, Encrypted: true, E2EEPub: pub})
+		return
+	}
 	_ = a.send(protocol.Message{Type: protocol.TypeTermOutput, SessionID: sessionID, Data: protocol.EncodeData(data)})
 }
 

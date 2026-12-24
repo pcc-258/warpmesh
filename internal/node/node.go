@@ -221,6 +221,8 @@ func (f *forwardConn) writeLoop() {
 
 // Node maintains one control connection to the relay server.
 type Node struct {
+	e2eeMu            sync.Mutex
+	e2eeKeys          map[string][]byte
 	identity          DeviceIdentity
 	cfg               Config
 	uiToken           string
@@ -312,6 +314,7 @@ func New(cfg Config) (*Node, error) {
 	identity, _ := loadOrCreateDeviceIdentity(cfg.DataDir)
 	a := &Node{
 		identity:          identity,
+		e2eeKeys:          make(map[string][]byte),
 		cfg:               cfg,
 		uiToken:           cfg.UIToken,
 		startedAt:         time.Now(),
@@ -495,6 +498,7 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		go a.handleUpdate(msg)
 		return nil
 	case protocol.TypeTermStart:
+		a.e2eeRemember(msg.SessionID, msg)
 		session, err := startTerminalSession(func(m protocol.Message) error {
 			if m.Type == protocol.TypeTermOutput {
 				raw, decodeErr := protocol.DecodeData(m.Data)
@@ -518,14 +522,24 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		a.mu.Unlock()
 		return nil
 	case protocol.TypeTermInput:
-		return a.writeSession(msg.SessionID, func(s *TermSession) error { return s.Input(msg.Data) })
+		data := msg.Data
+		if msg.Encrypted || msg.E2EEPub != "" {
+			plain, derr := a.e2eeDecrypt(&msg)
+			if derr != nil {
+				return derr
+			}
+			data = string(plain)
+		}
+		return a.writeSession(msg.SessionID, func(s *TermSession) error { return s.Input(data) })
 	case protocol.TypeTermResize:
+		a.e2eeRemember(msg.SessionID, msg)
 		return a.writeSession(msg.SessionID, func(s *TermSession) error { return s.Resize(msg.Cols, msg.Rows) })
 	case protocol.TypeTermStop:
 		a.mu.Lock()
 		session := a.sessions[msg.SessionID]
 		delete(a.sessions, msg.SessionID)
 		a.mu.Unlock()
+		a.e2eeForget(msg.SessionID)
 		if session != nil {
 			return session.Close()
 		}
@@ -1247,6 +1261,9 @@ func (a *Node) cleanupSessions() {
 	a.mediaChannels = make(map[string]*webrtc.DataChannel)
 	a.mediaPendingICE = make(map[string][]webrtc.ICECandidateInit)
 	a.mediaStreams = make(map[string]context.CancelFunc)
+	a.e2eeMu.Lock()
+	a.e2eeKeys = make(map[string][]byte)
+	a.e2eeMu.Unlock()
 	a.uploads = make(map[string]*os.File)
 	a.forwards = make(map[string]*forwardConn)
 	a.peerConns = make(map[string]*webrtc.PeerConnection)

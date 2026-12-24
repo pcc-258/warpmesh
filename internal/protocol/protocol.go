@@ -23,6 +23,7 @@ type DeviceCapabilities struct {
 	Privileged      bool   `json:"privileged,omitempty"`
 	DeviceKey       string `json:"deviceKey,omitempty"`
 	Fingerprint     string `json:"fingerprint,omitempty"`
+	E2EEKey         string `json:"e2eeKey,omitempty"`
 }
 
 // AgentInfo describes one agent adapter exposed by a node.
@@ -115,6 +116,8 @@ type Message struct {
 	Modifiers   []string      `json:"modifiers,omitempty"`
 	MaxFPS      int           `json:"maxFps,omitempty"`
 	QualityMode string        `json:"qualityMode,omitempty"`
+	Encrypted   bool          `json:"encrypted,omitempty"`
+	E2EEPub     string        `json:"e2eePub,omitempty"`
 	MaxBitrate  int           `json:"maxBitrate,omitempty"`
 	Codec       string        `json:"codec,omitempty"`
 }

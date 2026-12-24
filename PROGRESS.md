@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 10:59 CST
+> **最后更新：** 2026-12-24 11:31 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -18,7 +18,7 @@
 | W3 | 唯一 Owner、细粒度 grants、用户管理、越权测试 | ✅ 完成 |
 | W4 | `screen-media` 远程桌面 | ✅ 可用原型完成：macOS JPEG 帧采集 + 输入注入 + Flutter/原生桌面页；WebRTC 视频轨为后续升级项 |
 | W5 | 文件、浏览器/媒体、Flutter Web 部署、设置、注册、更新、图标 | ✅ 完成：文件浏览/下载/上传、浏览器/媒体动作、Flutter Web 与原生 App、设置页、注册、更新源、图标；Android 固定签名 APK + GitHub Release v1.0.1 已发布 |
-| W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ◐ 设备 Ed25519 身份密钥 + 配对指纹 + CLI token 迁移到 Authorization Header 已完成；应用层 E2EE 载荷加密未开始 |
+| W6 | 设备密钥对/配对、应用层 E2EE、CLI token 迁移 | ◐ 设备身份密钥/配对指纹、CLI Header 迁移、X25519+AES-GCM 应用层 E2EE（终端/Agent/远程桌面，Node+原生 Mac+Flutter）已完成；文件传输载荷加密未做 |
 
 图例：✅ 已完成当前范围　◐ 部分完成　☐ 未开始
 
@@ -77,6 +77,16 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-24 11:30 应用层 E2EE：X25519 + HKDF + AES-256-GCM
+
+- Node 设备身份 `device-identity.json` 自动升级增加 X25519 静态协商密钥（agreementPublicKey/PrivateKey，0600），能力上报新增 `e2eeKey`；relay 与 Node 已重新编译部署。
+- 协议新增 `encrypted` / `e2eePub` 字段；服务端只转发密文 envelope、nonce 与公钥。
+- 客户端每次 WS 会话生成临时 X25519 密钥，与节点静态协商密钥做 ECDH → HKDF-SHA256（salt `warpmesh-e2ee-v1`，info `warpmesh-payload-aes256gcm`）→ AES-256-GCM；密文格式 nonce(12)||ciphertext+tag。
+- 已加密：终端 input/output、Agent input/output、远程桌面帧/文本与按键输入；原生 Swift 客户端（CryptoKit）与 Flutter 客户端（cryptography 2.9.0）均已接入；旧 Flutter/明文客户端保留向后兼容。
+- 实测：Go 探针经 relay 终端收到 encrypted_frames=6/plaintext=0，解密后 `input_echo_ok=true`；原生 Mac App 终端已通过 E2EE 显示 zsh 提示符；Dart 客户端用 Node 实际公钥加密，Go 用节点私钥成功解出 `warpmesh-dart-e2ee-ok`（跨语言互通验证）。
+- 未加密范围：文件列表/上传/下载加载荷仍走明文（下一步）；应用层 E2EE 不含流量元数据隐藏。
+- 提交：`feat(e2ee)`。
 
 ### 2026-12-23 19:50 / 12-24 11:00 图标柔化：奶油薄荷底 + 青绿圆润狐狸
 
