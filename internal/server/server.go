@@ -187,14 +187,16 @@ type Server struct {
 	// (last_seen, node.offline, connection state) and runs in the handler
 	// goroutine, and httptest.Server.Close does not wait for hijacked
 	// connections, so Close must drain them before closing the database.
-	wsWG         sync.WaitGroup
-	securityMu   sync.Mutex
-	security     *trust.Settings
-	thingsReg    *things.Registry
-	thingMu      sync.Mutex
-	thingWaiters map[string]chan protocol.Message
-	dshMu        sync.Mutex
-	dshWaiters   map[string]chan protocol.Message
+	wsWG              sync.WaitGroup
+	securityMu        sync.Mutex
+	security          *trust.Settings
+	securityDevicesMu sync.Mutex
+	controlDevices    map[string]trust.ControlDevice
+	thingsReg         *things.Registry
+	thingMu           sync.Mutex
+	thingWaiters      map[string]chan protocol.Message
+	dshMu             sync.Mutex
+	dshWaiters        map[string]chan protocol.Message
 }
 
 // NewServer creates a relay server with the embedded web UI.
@@ -341,6 +343,8 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/things", s.handleThings)
 	mux.HandleFunc("/api/things/invoke", s.handleThingInvoke)
 	mux.HandleFunc("/api/security/settings", s.handleSecuritySettings)
+	mux.HandleFunc("/api/security/devices", s.handleSecurityDevices)
+	mux.HandleFunc("/api/security/devices/", s.handleSecurityDeviceAction)
 	mux.HandleFunc("/dsh/", s.handleDshProxy)
 	if includeNode {
 		mux.HandleFunc("/api/node-rtc-config", s.handleNodeRTCConfig)
