@@ -60,8 +60,8 @@ class ScreenMediaClient {
       _send({
         'type': 'screen-media:start',
         'displayId': 'main',
-        'maxFps': 24, 'qualityMode': 'clarity',
-        'width': 1440,
+        'maxFps': 30, 'qualityMode': 'auto',
+        'width': 1920,
         if (_e2ee != null) 'e2eePub': _e2ee!.publicKey,
       });
     } catch (e) {

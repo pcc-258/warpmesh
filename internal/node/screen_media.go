@@ -67,8 +67,8 @@ func (a *Node) handleScreenMediaStart(msg protocol.Message) error {
 	}
 	if a.usesCaptureHelper() {
 		mode := msg.QualityMode
-		if mode != "fluency" {
-			mode = "clarity"
+		if mode != "fluency" && mode != "clarity" {
+			mode = "auto"
 		}
 		safeGo("screen capture helper", func() {
 			a.captureWithHelper(ctx, msg.SessionID, maxFPS, maxDim, mode)
@@ -194,8 +194,8 @@ func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, 
 		}
 		if congested && congestStreak >= 2 && time.Since(lastAdjust) > 120*time.Millisecond {
 			congestStreak = 0
-			if mode == "fluency" {
-				// 流畅优先: sacrifice resolution first, then quality, keep FPS up.
+			if mode == "auto" || mode == "fluency" {
+				// 自动/流畅优先: sacrifice resolution first, then quality, keep FPS up.
 				switch {
 				case scale > 0.25:
 					scale = max(0.25, scale-0.10)
@@ -222,8 +222,8 @@ func (a *Node) captureWithHelper(ctx context.Context, sessionID string, maxFPS, 
 			changed = true
 		} else if spare && spareStreak >= 6 && time.Since(lastAdjust) > 300*time.Millisecond {
 			spareStreak = 0
-			if mode == "fluency" {
-				// 流畅优先: restore FPS first, then quality, then resolution.
+			if mode == "auto" || mode == "fluency" {
+				// 自动/流畅优先: restore FPS first, then quality, then resolution.
 				switch {
 				case currentFPS < maxFPS:
 					currentFPS = min(maxFPS, currentFPS+4)

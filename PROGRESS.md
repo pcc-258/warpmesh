@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 11:48 CST
+> **最后更新：** 2026-12-24 11:50 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -77,6 +77,13 @@
   - `flutter analyze`：0 issues。
   - `flutter test`：全部通过。
   - `flutter build web --release`：成功。
+
+### 2026-12-24 11:55 远程桌面设置简化：默认自动模式
+
+- 设置页「远程桌面」只保留「画质模式」：自动（推荐）/ 高清优先 / 流畅优先；移除容易困惑的「最高帧率」「画面长边」两个手动项。
+- 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
+- 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
+- 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
 
 ### 2026-12-24 11:48 图标改为极简几何狐狸剪影
 

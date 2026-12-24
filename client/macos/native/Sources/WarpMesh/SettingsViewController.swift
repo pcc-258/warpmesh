@@ -98,8 +98,9 @@ final class SettingsViewController: NSViewController {
 
         // Remote desktop
         modePopup = NSPopUpButton()
-        modePopup.addItems(withTitles: ["高清优先", "流畅优先"])
-        modePopup.selectItem(at: AppPreferences.qualityMode == "fluency" ? 1 : 0)
+        modePopup.addItems(withTitles: ["自动（推荐）", "高清优先", "流畅优先"])
+        let modeIndex = AppPreferences.qualityMode == "fluency" ? 2 : (AppPreferences.qualityMode == "clarity" ? 1 : 0)
+        modePopup.selectItem(at: modeIndex)
         modePopup.target = self; modePopup.action = #selector(modeChanged(_:))
         fpsPopup = NSPopUpButton()
         let fpsValues = [1, 5, 15, 24, 30]
@@ -112,9 +113,7 @@ final class SettingsViewController: NSViewController {
         widthPopup.selectItem(at: widthValues.firstIndex(of: AppPreferences.screenMaxWidth) ?? 1)
         widthPopup.target = self; widthPopup.action = #selector(widthChanged(_:))
         let remoteCard = card("远程桌面", [
-            settingRow("画质模式", "高清优先：先降 FPS 保清晰度；流畅优先：先降分辨率保 FPS", modePopup),
-            settingRow("最高帧率", "ScreenCaptureKit 最高 30 fps；默认 24 fps，自动下调/恢复", fpsPopup),
-            settingRow("画面长边", "主屏 JPEG 缩放长边，默认 1440 px；最高 2560 px", widthPopup),
+            settingRow("画质模式", "自动：在清晰度、分辨率与帧率之间自动平衡；也可手动选高清优先或流畅优先", modePopup),
             label("远程桌面输入需要 macOS 辅助功能权限；屏幕采集需要屏幕录制权限。", size: 11, color: WMTheme.muted),
         ])
 
@@ -218,7 +217,7 @@ final class SettingsViewController: NSViewController {
     }
 
     @objc private func modeChanged(_ sender: NSPopUpButton) {
-        AppPreferences.qualityMode = sender.indexOfSelectedItem == 1 ? "fluency" : "clarity"
+        AppPreferences.qualityMode = sender.indexOfSelectedItem == 2 ? "fluency" : (sender.indexOfSelectedItem == 1 ? "clarity" : "auto")
     }
 
     @objc private func fpsChanged(_ sender: NSPopUpButton) {

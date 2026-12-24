@@ -6,7 +6,7 @@ enum AppPreferences {
     static var screenFps: Int {
         get {
             let value = defaults.integer(forKey: "wm.screenFps")
-            return value == 0 ? 24 : min(max(value, 1), 30)
+            return value == 0 ? 30 : min(max(value, 1), 30)
         }
         set { defaults.set(newValue, forKey: "wm.screenFps") }
     }
@@ -14,14 +14,17 @@ enum AppPreferences {
     static var screenMaxWidth: Int {
         get {
             let value = defaults.integer(forKey: "wm.screenWidth")
-            return value == 0 ? 1440 : value
+            return value == 0 ? 1920 : value
         }
         set { defaults.set(newValue, forKey: "wm.screenWidth") }
     }
 
     static var qualityMode: String {
-        get { defaults.string(forKey: "wm.qualityMode") == "fluency" ? "fluency" : "clarity" }
-        set { defaults.set(newValue == "fluency" ? "fluency" : "clarity", forKey: "wm.qualityMode") }
+        get {
+            let stored = defaults.string(forKey: "wm.qualityMode")
+            return (stored == "clarity" || stored == "fluency") ? stored! : "auto"
+        }
+        set { defaults.set(["clarity", "fluency"].contains(newValue) ? newValue : "auto", forKey: "wm.qualityMode") }
     }
 
     static var terminalFontSize: Double {
