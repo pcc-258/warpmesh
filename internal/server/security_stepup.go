@@ -12,12 +12,13 @@ import (
 )
 
 type stepUpRequestRecord struct {
-	ID         string `json:"stepUpId"`
-	ThingID    string `json:"thingId"`
-	Capability string `json:"capability"`
-	ArgsHash   string `json:"argsHash"`
-	ExpiresAt  string `json:"expiresAt"`
-	Method     string `json:"method"`
+	ID         string         `json:"stepUpId"`
+	ThingID    string         `json:"thingId"`
+	Capability string         `json:"capability"`
+	ArgsHash   string         `json:"argsHash"`
+	ExpiresAt  string         `json:"expiresAt"`
+	Method     string         `json:"method"`
+	Args       map[string]any `json:"args,omitempty"`
 }
 
 func newStepUpID() string {
@@ -50,7 +51,13 @@ func (s *Server) handleStepUpRequest(w http.ResponseWriter, r *http.Request) {
 	settings := s.currentSecuritySettings()
 	id := newStepUpID()
 	reqHash := things.ArgsHash(req.Capability, req.Args)
-	rec := stepUpRequestRecord{ID: id, ThingID: req.ThingID, Capability: req.Capability, ArgsHash: reqHash, ExpiresAt: time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339), Method: "biometric+security_questions"}
+	rec := stepUpRequestRecord{ID: id, ThingID: req.ThingID, Capability: req.Capability, ArgsHash: reqHash, ExpiresAt: time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339), Method: "biometric+security_questions", Args: req.Args}
+	s.stepUpMu.Lock()
+	if s.stepUpPending == nil {
+		s.stepUpPending = map[string]stepUpRequestRecord{}
+	}
+	s.stepUpPending[id] = rec
+	s.stepUpMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"stepUpId": id, "argsHash": reqHash, "expiresAt": rec.ExpiresAt, "profile": settings.Profile, "approved": false})
 }
 
@@ -115,6 +122,7 @@ func (s *Server) handleStepUpApprove(w http.ResponseWriter, r *http.Request) {
 		s.stepUpTickets = map[string]*trust.StepUpTicket{}
 	}
 	s.stepUpTickets[t.ID] = t
+	delete(s.stepUpPending, t.ID)
 	for id, old := range s.stepUpTickets {
 		if now.After(old.ExpiresAt) && old != t {
 			delete(s.stepUpTickets, id)
@@ -158,4 +166,33 @@ func (s *Server) takeStepUpTicket(id string, dev *trust.ControlDevice, capabilit
 	usable := *t
 	usable.Used = false
 	return &usable
+}
+
+// handleStepUpPending lists approval requests waiting for a human approver.
+func (s *Server) handleStepUpPending(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
+		return
+	}
+	actor, ok := s.authenticate(r)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
+		return
+	}
+	if !s.isAdmin(actor) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "admin role required"})
+		return
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	s.stepUpMu.Lock()
+	out := make([]stepUpRequestRecord, 0, len(s.stepUpPending))
+	for id, rec := range s.stepUpPending {
+		if rec.ExpiresAt < now {
+			delete(s.stepUpPending, id)
+			continue
+		}
+		out = append(out, rec)
+	}
+	s.stepUpMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"requests": out})
 }

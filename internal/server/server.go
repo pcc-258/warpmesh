@@ -199,6 +199,7 @@ type Server struct {
 	waSessions        map[string]webauthn.SessionData
 	stepUpMu          sync.Mutex
 	stepUpTickets     map[string]*trust.StepUpTicket
+	stepUpPending     map[string]stepUpRequestRecord
 	thingsReg         *things.Registry
 	thingMu           sync.Mutex
 	thingWaiters      map[string]chan protocol.Message
@@ -354,6 +355,7 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/security/devices/", s.handleSecurityDeviceAction)
 	mux.HandleFunc("/api/security/step-up/request", s.handleStepUpRequest)
 	mux.HandleFunc("/api/security/step-up/approve", s.handleStepUpApprove)
+	mux.HandleFunc("/api/security/step-up/pending", s.handleStepUpPending)
 	mux.HandleFunc("/api/auth/passkey/register/options", s.handlePasskeyRegisterOptions)
 	mux.HandleFunc("/api/auth/passkey/register/verify", s.handlePasskeyRegisterVerify)
 	mux.HandleFunc("/api/auth/passkey/login/options", s.handlePasskeyLoginOptions)
