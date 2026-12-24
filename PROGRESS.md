@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 15:48 CST
+> **最后更新：** 2026-12-24 15:59 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -95,6 +95,13 @@
 - 自动模式内部使用最高 30 fps、长边 1920 px 作为上限，Node 自动在分辨率、质量、FPS 间平衡；用户不需要手动填数字。
 - 高清优先/流畅优先保留为可选高级策略；Node 接受 qualityMode=auto 并按平衡策略自适应。
 - 原生 App 与 Node 已更新并重启；Flutter 客户端默认请求 auto / 30 fps / 1920。
+
+### 2026-12-24 15:58 Windows 包上线 + 安全排查记录
+
+- Windows 包 `warpmesh-windows-x64.zip`（22,163,462 字节）构建成功，已附加 GitHub Release v1.0.3 并上传 VPS `/downloads/` 返回 200。
+- v1.0.3 Release 现有资产：Android APK、macOS arm64 zip、Windows x64 zip、APK SHA256。
+- 已取消 8 个 Dependabot 排队 CI run 以释放 Actions 队列；本分支 CI 仍排队中。
+- 安全排查：外部匿名 TURN Allocate 探测返回 0x0103（成功分配 relay），与 coturn 配置的 lt-cred-mech/use-auth-secret 预期不符；已记录为需要继续排查的高优先级安全问题（检查 coturn 4.6.1 auth 行为/配置加载），在确认修复前不要把 TURN 视为已完成安全验收。
 
 ### 2026-12-24 15:47 跨平台屏幕采集 helper（Windows / Linux / macOS）
 
