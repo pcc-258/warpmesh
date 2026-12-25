@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -131,7 +132,11 @@ func (a *Node) initThingsGateway() {
 		reg, _ = things.NewRegistry("")
 	}
 	policy := things.NewScopedPolicy([]things.Rule{{Actors: []string{"*"}, Kinds: []things.Kind{things.KindService, things.KindGeneric, "*"}, Capabilities: []string{"pc.*", "router.*", "hvac.*", "lock.*", "vehicle.*", "browser.*"}}})
-	gw := things.NewGateway(a.cfg.DeviceID, reg, policy, things.NewMemorySecretStore())
+	var secrets things.SecretStore = things.NewMemorySecretStore()
+	if runtime.GOOS == "darwin" {
+		secrets = keychainSecretStore{service: "warpmesh-things"}
+	}
+	gw := things.NewGateway(a.cfg.DeviceID, reg, policy, secrets)
 	adapter := pcEgressAdapter{deviceID: a.cfg.DeviceID}
 	if err := gw.RegisterAdapter(adapter); err != nil {
 		log.Printf("[things] adapter: %v", err)

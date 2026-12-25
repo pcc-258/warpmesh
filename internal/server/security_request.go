@@ -102,7 +102,57 @@ func (s *Server) verifyControlRequest(r *http.Request, body []byte, settings tru
 
 // evaluateControlAction applies trust.Evaluator to a Thing capability call.
 // It returns an HTTP status and explainable reasons when the call is blocked.
-func (s *Server) evaluateControlAction(dev *trust.ControlDevice, actor, capability string, risk things.Risk, settings trust.Settings, argsHash string, ticket *trust.StepUpTicket, now time.Time) (int, []string, error) {
+type deviceRiskState struct {
+	seen   map[string]bool
+	lastIP string
+	times  []time.Time
+}
+
+// observeRisk turns request behaviour into explainable risk signals and a score.
+func (s *Server) observeRisk(dev *trust.ControlDevice, capability, ip string, now time.Time) (int, []string, bool) {
+	if dev == nil {
+		return 0, nil, false
+	}
+	s.riskMu.Lock()
+	if s.deviceRisk == nil {
+		s.deviceRisk = map[string]*deviceRiskState{}
+	}
+	st := s.deviceRisk[dev.ID]
+	if st == nil {
+		st = &deviceRiskState{seen: map[string]bool{}}
+		s.deviceRisk[dev.ID] = st
+	}
+	var signals []trust.RiskSignal
+	if !st.seen[capability] {
+		signals = append(signals, trust.SignalUnusualCapability)
+		st.seen[capability] = true
+	}
+	if st.lastIP != "" && st.lastIP != ip {
+		signals = append(signals, trust.SignalIPChange)
+	}
+	st.lastIP = ip
+	st.times = append(st.times, now)
+	cut := now.Add(-time.Minute)
+	kept := st.times[:0]
+	for _, t := range st.times {
+		if t.After(cut) {
+			kept = append(kept, t)
+		}
+	}
+	st.times = kept
+	if len(st.times) > 60 {
+		signals = append(signals, trust.SignalHighRate)
+	}
+	s.riskMu.Unlock()
+	res := trust.ScoreRisk(trust.RiskInput{Signals: signals})
+	names := make([]string, 0, len(res.Reasons))
+	for _, r := range res.Reasons {
+		names = append(names, string(r))
+	}
+	return res.Score, names, res.HardDeny
+}
+
+func (s *Server) evaluateControlAction(dev *trust.ControlDevice, actor, capability string, risk things.Risk, settings trust.Settings, argsHash string, ticket *trust.StepUpTicket, now time.Time, riskScore int) (int, []string, error) {
 	if settings.Profile == trust.ProfileDev {
 		return 0, nil, nil
 	}
@@ -117,7 +167,7 @@ func (s *Server) evaluateControlAction(dev *trust.ControlDevice, actor, capabili
 	if dev != nil {
 		sess = trust.Session{ID: "device:" + dev.ID, Principal: actor, DeviceID: dev.ID, Assurance: trust.AssuranceDeviceBound, Control: true, IssuedAt: now, ExpiresAt: now.Add(time.Duration(settings.ControlSessionTTLSeconds) * time.Second)}
 	}
-	dec := trust.NewEvaluator(settings).Evaluate(now, sess, dev, action, capability, argsHash, ticket, 0)
+	dec := trust.NewEvaluator(settings).Evaluate(now, sess, dev, action, capability, argsHash, ticket, riskScore)
 	if !dec.Allow {
 		reasons := append([]string{}, dec.Reasons...)
 		if len(dec.Need) > 0 {

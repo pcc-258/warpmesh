@@ -120,8 +120,13 @@ func (s *Server) handleThingInvoke(w http.ResponseWriter, r *http.Request) {
 	if req.StepUpID != "" {
 		ticket = s.takeStepUpTicket(req.StepUpID, dev, req.Capability, argsHash)
 	}
-	if status, reasons, eerr := s.evaluateControlAction(dev, actor, req.Capability, thingRisk(thing, req.Capability), settings, argsHash, ticket, time.Now()); eerr != nil {
-		writeJSON(w, status, map[string]any{"error": eerr.Error(), "reasons": reasons})
+	riskScore, riskReasons, hardDeny := s.observeRisk(dev, req.Capability, clientIP(r), time.Now())
+	if hardDeny {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "risk policy hard deny", "signals": riskReasons})
+		return
+	}
+	if status, reasons, eerr := s.evaluateControlAction(dev, actor, req.Capability, thingRisk(thing, req.Capability), settings, argsHash, ticket, time.Now(), riskScore); eerr != nil {
+		writeJSON(w, status, map[string]any{"error": eerr.Error(), "reasons": reasons, "riskSignals": riskReasons, "riskScore": riskScore})
 		return
 	}
 	conn := s.getNode(thing.GatewayID)

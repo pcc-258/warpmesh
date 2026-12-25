@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-24 20:09 CST
+> **最后更新：** 2026-12-25 10:46 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-25 10:45 QR 设备注册 + 风险信号接入 + Keychain SecretStore
+
+- 新增 `POST /api/security/enroll/token`（admin，120s 一次性 token + `warpmesh://enroll?...` QR payload）与 `POST /api/security/enroll/claim`（无会话，凭 token 提交 Ed25519 公钥/设备信息，仅允许 owner-control/approver/read-only scopes，新设备仍为 pending 等待审批，token 单次使用）；`TestQREnrollmentTokenOneUsePending` 通过；VPS 实测 token 生成与 QR payload 正常。
+- 风控信号接入 `/api/things/invoke`：按设备/能力观察首次使用 SignalUnusualCapability、IP 变化、每分钟 >60 请求 SignalHighRate，调用 `trust.ScoreRisk` 得到风险分并传入 Evaluator；hard-deny 信号直接 403 返回 signals/score。
+- Node Gateway 在 macOS 使用 `keychainSecretStore`（`/usr/bin/security add/find/delete-generic-password -s warpmesh-things`）保存 adapter secrets；其他平台回退 MemorySecretStore；已部署最新 Node 并重连。
 
 ### 2026-12-24 20:25 原生安全与审批中心 UI
 

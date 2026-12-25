@@ -200,6 +200,10 @@ type Server struct {
 	stepUpMu          sync.Mutex
 	stepUpTickets     map[string]*trust.StepUpTicket
 	stepUpPending     map[string]stepUpRequestRecord
+	enrollMu          sync.Mutex
+	enrollTokens      map[string]enrollToken
+	riskMu            sync.Mutex
+	deviceRisk        map[string]*deviceRiskState
 	thingsReg         *things.Registry
 	thingMu           sync.Mutex
 	thingWaiters      map[string]chan protocol.Message
@@ -356,6 +360,8 @@ func (s *Server) routes(includeNode bool) http.Handler {
 	mux.HandleFunc("/api/security/step-up/request", s.handleStepUpRequest)
 	mux.HandleFunc("/api/security/step-up/approve", s.handleStepUpApprove)
 	mux.HandleFunc("/api/security/step-up/pending", s.handleStepUpPending)
+	mux.HandleFunc("/api/security/enroll/token", s.handleEnrollToken)
+	mux.HandleFunc("/api/security/enroll/claim", s.handleEnrollClaim)
 	mux.HandleFunc("/api/auth/passkey/register/options", s.handlePasskeyRegisterOptions)
 	mux.HandleFunc("/api/auth/passkey/register/verify", s.handlePasskeyRegisterVerify)
 	mux.HandleFunc("/api/auth/passkey/login/options", s.handlePasskeyLoginOptions)
