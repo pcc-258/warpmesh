@@ -7,6 +7,14 @@ import 'api_client.dart';
 import 'models.dart';
 import 'e2ee_client.dart';
 
+class AgentChatMessage {
+  AgentChatMessage({required this.role, this.text = '', this.kind = 'text', this.streaming = false});
+  final String role; // user / assistant / system / tool
+  String text;
+  final String kind; // text / thought / tool / error
+  bool streaming;
+}
+
 /// Transport for one /ws/agent connection. The control plane authenticates the
 /// session, issues a single-use ticket and routes messages to the target node.
 class AgentClient {
@@ -48,6 +56,9 @@ class AgentClient {
   String? sessionId;
   String? activeAgentId;
   String? activeAgentName;
+  String? activeAgentKind;
+  final List<AgentChatMessage> chatMessages = [];
+  bool chatBusy = false;
   List<AgentInfo> agents = const [];
   int lastSeq = 0;
   bool _disposed = false;
@@ -119,15 +130,26 @@ class AgentClient {
           running = true;
           activeAgentId = message['agentId'] as String?;
           activeAgentName = (message['agentName'] as String?) ?? activeAgentId;
+          activeAgentKind = (message['agentKind'] as String?) ?? 'pty';
+          chatBusy = false;
           error = null;
         case 'agent:output':
           final bytes = await openSessionPayload(_e2ee, message);
           if (bytes != null && bytes.isNotEmpty) _rawBytes.add(bytes);
           final seq = message['seq'];
           if (seq is num) lastSeq = seq.toInt();
+        case 'agent:message':
+          final bytes = await openSessionPayload(_e2ee, message);
+          if (bytes != null && bytes.isNotEmpty) {
+            _handleAgentMessage(utf8.decode(bytes));
+          }
         case 'agent:exit':
           running = false;
           starting = false;
+          chatBusy = false;
+          if (activeAgentKind == 'acp') {
+            chatMessages.add(AgentChatMessage(role: 'system', text: '会话已结束'));
+          }
           final code = message['code'];
           _rawBytes.add(
             utf8.encode('\r\n[进程已退出${code == null ? '' : '，code=$code'}]\r\n'),
@@ -136,6 +158,7 @@ class AgentClient {
           activeAgentName = null;
         case 'agent:error':
           starting = false;
+          chatBusy = false;
           error = (message['error'] as String?) ?? 'Agent 操作失败';
         case 'rpc:result':
           if (message['error'] is String &&
@@ -151,11 +174,66 @@ class AgentClient {
     onChanged();
   }
 
+  void _handleAgentMessage(String text) {
+    try {
+      final obj = jsonDecode(text);
+      if (obj is! Map<String, dynamic>) return;
+      final kind = obj['kind'] as String? ?? '';
+      switch (kind) {
+        case 'agent_message_chunk':
+          final chunk = obj['text'] as String? ?? '';
+          if (chunk.isEmpty) break;
+          if (chatMessages.isNotEmpty && chatMessages.last.role == 'assistant' && chatMessages.last.streaming && chatMessages.last.kind == 'text') {
+            chatMessages.last.text += chunk;
+          } else {
+            chatMessages.add(AgentChatMessage(role: 'assistant', text: chunk, streaming: true));
+          }
+        case 'agent_thought_chunk':
+          final chunk = obj['text'] as String? ?? '';
+          if (chunk.isEmpty) break;
+          if (chatMessages.isNotEmpty && chatMessages.last.kind == 'thought' && chatMessages.last.streaming) {
+            chatMessages.last.text += chunk;
+          } else {
+            chatMessages.add(AgentChatMessage(role: 'assistant', text: chunk, kind: 'thought', streaming: true));
+          }
+        case 'tool_call':
+        case 'tool_call_update':
+          final title = obj['title'] as String? ?? '工具调用';
+          final status = obj['status'] as String? ?? '';
+          if (chatMessages.isNotEmpty && chatMessages.last.kind == 'tool' && chatMessages.last.streaming && status != 'completed') {
+            chatMessages.last.text = '$title${status.isEmpty ? '' : ' · $status'}';
+          } else {
+            chatMessages.add(AgentChatMessage(role: 'tool', text: '$title${status.isEmpty ? '' : ' · $status'}', kind: 'tool', streaming: status != 'completed'));
+          }
+        case 'done':
+          chatBusy = false;
+          for (final m in chatMessages) { m.streaming = false; }
+        case 'error':
+          chatBusy = false;
+          chatMessages.add(AgentChatMessage(role: 'system', text: (obj['error'] as String?) ?? 'Agent 返回错误', kind: 'error'));
+        default:
+          break;
+      }
+    } catch (_) {}
+  }
+
+  void sendPrompt(String text) {
+    if (!running || text.trim().isEmpty) return;
+    if (activeAgentKind == 'acp') {
+      chatMessages.add(AgentChatMessage(role: 'user', text: text.trim()));
+      chatMessages.add(AgentChatMessage(role: 'assistant', streaming: true));
+    }
+    chatBusy = true;
+    unawaited(_sendEncrypted('agent:prompt', text));
+    onChanged();
+  }
+
   void _handleDone() {
     if (_disposed) return;
     connected = false;
     running = false;
     starting = false;
+    chatBusy = false;
     _channel = null;
     _subscription = null;
     error ??= 'Agent 连接已断开';
@@ -185,8 +263,11 @@ class AgentClient {
     if (starting || running) return;
     lastSeq = 0;
     onReset?.call();
+    chatMessages.clear();
+    chatBusy = false;
     activeAgentId = agent.id;
     activeAgentName = agent.name;
+    activeAgentKind = agent.kind;
     starting = true;
     error = null;
     _send({
@@ -238,13 +319,16 @@ class AgentClient {
     _send({'type': 'agent:close'});
     running = false;
     starting = false;
+    chatBusy = false;
     activeAgentId = null;
     activeAgentName = null;
+    activeAgentKind = null;
     onChanged();
   }
 
   void clearOutput() {
     lastSeq = 0;
+    chatMessages.clear();
     onReset?.call();
     onChanged();
   }

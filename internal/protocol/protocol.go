@@ -206,6 +206,8 @@ const (
 	TypeAgentStart      = "agent:start"
 	TypeAgentStarted    = "agent:started"
 	TypeAgentInput      = "agent:input"
+	TypeAgentPrompt     = "agent:prompt"
+	TypeAgentMessage    = "agent:message"
 	TypeAgentOutput     = "agent:output"
 	TypeAgentResize     = "agent:resize"
 	TypeAgentInterrupt  = "agent:interrupt"

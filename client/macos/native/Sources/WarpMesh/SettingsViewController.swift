@@ -214,7 +214,7 @@ final class SettingsViewController: NSViewController {
         let check = ClosureButton(title: "检查更新") { [weak self] in self?.checkUpdate() }
         let open = ClosureButton(title: "打开 GitHub Releases") { [weak self] in self?.openReleases() }
         let infoCard = card("软件更新", [
-            infoRow("当前版本", "v1.0.0（原生 AppKit 客户端）"),
+            infoRow("当前版本", "v1.2.0（原生 AppKit 客户端）"),
             infoRow("更新源", "GitHub Releases · pcc-258/warpmesh"),
             hstack([check, open, spacer()], spacing: 8),
             updateLabel,

@@ -73,14 +73,14 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch msg.Type {
-		case protocol.TypeAgentList, protocol.TypeAgentStart, protocol.TypeAgentInput,
+		case protocol.TypeAgentList, protocol.TypeAgentStart, protocol.TypeAgentInput, protocol.TypeAgentPrompt,
 			protocol.TypeAgentResize, protocol.TypeAgentInterrupt, protocol.TypeAgentClose,
 			protocol.TypeBrowserOpen, protocol.TypeMediaPlay:
 			msg.SessionID = sessionID
 			if err := node.write(msg); err != nil {
 				return
 			}
-			if traffic != nil && msg.Type == protocol.TypeAgentInput {
+			if traffic != nil && (msg.Type == protocol.TypeAgentInput || msg.Type == protocol.TypeAgentPrompt) {
 				traffic.Add(int64(len(msg.Data)), 0)
 			}
 		}

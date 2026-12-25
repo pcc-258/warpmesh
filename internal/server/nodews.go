@@ -253,7 +253,7 @@ func (s *Server) routeNodeMessage(deviceID string, msg protocol.Message) {
 		if err := sess.write(msg); err != nil {
 			_ = sess.browser.Close()
 		}
-	case protocol.TypeAgentListResult, protocol.TypeAgentStarted, protocol.TypeAgentOutput,
+	case protocol.TypeAgentListResult, protocol.TypeAgentStarted, protocol.TypeAgentOutput, protocol.TypeAgentMessage,
 		protocol.TypeAgentExit, protocol.TypeAgentError, protocol.TypeRPCResult:
 		s.sessionsMu.RLock()
 		sess := s.agents[msg.SessionID]

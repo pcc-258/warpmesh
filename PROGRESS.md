@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-25 10:46 CST
+> **最后更新：** 2026-12-25 14:30 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,13 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-25 14:30 DSH ACP 对话页 + Codex/Flutter/Native 客户端 + APK 三架构拆分
+
+- DSH 启动根因：`dsh` 需要 `--profile <name>` 且默认 PTY 无法启动；改为 `kind:"acp"`、命令 `dsh --profile acp`，Node 新增 `internal/node/acp_agent.go` 以 JSON-RPC over stdio 对接 ACP：initialize / session/new / session/prompt、session/update 流式 chunk/thought/tool/usage/done，全部经 E2EE 传输；协议新增 `agent:prompt`、`agent:message`，server 路由已补齐。端到端探针经 VPS relay + 节点：`agent dsh acp true` → started → prompt "只回复：你好" → `你好` + `end_turn`。
+- Flutter `AgentClient` 支持 ACP 消息列表与 `sendPrompt`；`AgentScreen` 重写：DSH 显示自制对话页面 UI（气泡、流式光标、工具条、建议 prompt、输入栏、停止/新对话/结束会话），Codex 保持终端兼容模式；`flutter analyze` 通过。
+- 原生 Mac `AgentViewController` 重写：ACP 模式显示原生 NSTextView 对话页面 + 提交输入框，PTY 模式保持 SwiftTerm；`LocalNodeManager` DSH 启动参数改为 `--profile acp`；`swift build` 通过。
+- `.github/workflows/android-apk.yml` 改为 `flutter build apk --release --split-per-abi`，分别产物 `warpmesh-workbench-android-{arm64-v8a,armeabi-v7a,x86_64}.apk` + sha256；版本 bump 到 `1.2.0+6`，原生版本显示 `v1.2.0`。
 
 ### 2026-12-25 10:45 QR 设备注册 + 风险信号接入 + Keychain SecretStore
 

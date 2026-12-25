@@ -9,12 +9,7 @@ import '../widgets/terminal_toolbar.dart';
 import '../widgets/ui.dart';
 
 class AgentScreen extends StatefulWidget {
-  const AgentScreen({
-    super.key,
-    required this.controller,
-    required this.device,
-  });
-
+  const AgentScreen({super.key, required this.controller, required this.device});
   final AppController controller;
   final ServerDevice device;
 
@@ -27,6 +22,8 @@ class _AgentScreenState extends State<AgentScreen> {
   late final TerminalController _terminalController;
   late final AgentClient _client;
   final _terminalKey = GlobalKey<TerminalViewState>();
+  final _promptController = TextEditingController();
+  final _chatScroll = ScrollController();
 
   @override
   void initState() {
@@ -35,399 +32,263 @@ class _AgentScreenState extends State<AgentScreen> {
     _terminal = Terminal(
       maxLines: 10000,
       platform: TerminalTargetPlatform.linux,
-      onOutput: (data) {
-        _client.sendRaw(data);
-      },
-      onResize: (cols, rows, _, _) {
-        _client.resize(cols, rows);
-      },
+      onOutput: (data) => _client.sendRaw(data),
+      onResize: (cols, rows, _, _) => _client.resize(cols, rows),
     );
     _client = AgentClient(
       api: widget.controller.api,
       deviceId: widget.device.id,
       e2eeKey: widget.device.capabilities.e2eeKey,
       onChanged: _onChanged,
-      onOutput: (text) {
-        _terminal.write(text);
-      },
-      onReset: () {
-        _terminal.write('\x1bc');
-      },
+      onOutput: (text) => _terminal.write(text),
+      onReset: () => _terminal.write('\x1bc'),
     );
     _client.connect();
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+  }
+
+  void _scrollToBottom() {
+    if (_chatScroll.hasClients) {
+      _chatScroll.animateTo(_chatScroll.position.maxScrollExtent, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+    }
   }
 
   void _start(AgentInfo agent) {
     if (_client.running || _client.starting) return;
-    _client.startAgent(
-      agent,
-      cols: _terminal.viewWidth,
-      rows: _terminal.viewHeight,
-    );
+    _client.startAgent(agent, cols: _terminal.viewWidth, rows: _terminal.viewHeight);
+  }
+
+  void _sendPrompt() {
+    final text = _promptController.text.trim();
+    if (text.isEmpty || !_client.running || _client.chatBusy) return;
+    _promptController.clear();
+    _client.sendPrompt(text);
   }
 
   @override
   void dispose() {
     _client.dispose();
     _terminalController.dispose();
+    _promptController.dispose();
+    _chatScroll.dispose();
     super.dispose();
   }
+
+  bool get _isAcp => _client.activeAgentKind == 'acp';
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            DeviceGlyph(device: widget.device, size: 32),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.device.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    'Agent 工作台',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        title: Row(children: [
+          DeviceGlyph(device: widget.device, size: 32),
+          const SizedBox(width: 10),
+          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.device.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('Agent 工作台', style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w500)),
+          ])),
+        ]),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Center(
-              child: SoftBadge(
-                label: _client.connected
-                    ? '已连接'
-                    : (_client.connecting ? '连接中' : '未连接'),
-                icon: _client.connected
-                    ? Icons.link_rounded
-                    : Icons.link_off_rounded,
-                color: _client.connected
-                    ? const Color(0xFF22C55E)
-                    : scheme.onSurfaceVariant,
-                dense: true,
-              ),
-            ),
-          ),
+          Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: SoftBadge(
+            label: _client.connected ? '已连接' : (_client.connecting ? '连接中' : '未连接'),
+            icon: _client.connected ? Icons.link_rounded : Icons.link_off_rounded,
+            color: _client.connected ? const Color(0xFF22C55E) : scheme.onSurfaceVariant,
+            dense: true,
+          ))),
         ],
       ),
       body: SafeArea(
         top: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 920;
-            final console = _buildConsole(context);
-            final sidebar = _buildAgentPanel(context, wide: wide);
-            if (wide) {
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(width: 300, child: sidebar),
-                    const SizedBox(width: 18),
-                    Expanded(child: console),
-                  ],
-                ),
-              );
-            }
+        child: LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 920;
+          final main = _isAcp ? _buildChat(context) : _buildConsole(context);
+          if (wide) {
             return Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(height: 110, child: sidebar),
-                  const SizedBox(width: 12, height: 10),
-                  Expanded(child: console),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(width: 300, child: _buildAgentPanel(context, wide: true)),
+                const SizedBox(width: 18),
+                Expanded(child: main),
+              ]),
             );
-          },
-        ),
+          }
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(height: 110, child: _buildAgentPanel(context, wide: false)),
+              const SizedBox(height: 10),
+              Expanded(child: main),
+            ]),
+          );
+        }),
       ),
     );
   }
 
   Widget _buildAgentPanel(BuildContext context, {required bool wide}) {
     final scheme = Theme.of(context).colorScheme;
+    Widget tile(AgentInfo a, {bool horizontal = false}) => _AgentTile(
+      agent: a,
+      active: _client.activeAgentId == a.id && (_client.running || _client.starting),
+      busy: _client.running || _client.starting,
+      onTap: () => _start(a),
+      horizontal: horizontal,
+    );
     return SurfaceCard(
       padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.auto_awesome_rounded, size: 17, color: scheme.primary),
-              const SizedBox(width: 8),
-              Text(
-                'Agent 适配器',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              if (_client.connected && _client.agents.isNotEmpty)
-                Text(
-                  '${_client.agents.length}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '只列出 AI Agent CLI；Shell 请从「终端」进入。',
-            style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          if (_client.connecting)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            )
-          else if (!_client.connected)
-            Expanded(
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: _client.connect,
-                  icon: const Icon(Icons.refresh_rounded, size: 17),
-                  label: const Text('重新连接'),
-                ),
-              ),
-            )
-          else if (_client.agents.isEmpty)
-            Expanded(
-              child: Center(
-                child: Text(
-                  '该节点未配置 AI Agent',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            )
-          else
-            Expanded(
-              child: wide
-                  ? ListView.separated(
-                      padding: EdgeInsets.zero,
-                      itemCount: _client.agents.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 9),
-                      itemBuilder: (context, index) => _AgentTile(
-                        agent: _client.agents[index],
-                        active:
-                            _client.activeAgentId == _client.agents[index].id &&
-                            (_client.running || _client.starting),
-                        busy: _client.running || _client.starting,
-                        onTap: () => _start(_client.agents[index]),
-                      ),
-                    )
-                  : ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _client.agents.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (context, index) => _AgentTile(
-                        agent: _client.agents[index],
-                        active:
-                            _client.activeAgentId == _client.agents[index].id &&
-                            (_client.running || _client.starting),
-                        busy: _client.running || _client.starting,
-                        onTap: () => _start(_client.agents[index]),
-                        horizontal: true,
-                      ),
-                    ),
-            ),
-        ],
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.auto_awesome_rounded, size: 17, color: scheme.primary),
+          const SizedBox(width: 8),
+          Text('Agent 引擎', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+          const Spacer(),
+          if (_client.connected && _client.agents.isNotEmpty) Text('${_client.agents.length}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+        ]),
+        const SizedBox(height: 4),
+        Text('选择远端机器上的 Agent；DSH 使用对话页面，Codex 使用终端会话。', style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant)),
+        const SizedBox(height: 10),
+        if (_client.connecting)
+          const Expanded(child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))))
+        else if (!_client.connected)
+          Expanded(child: Center(child: TextButton.icon(onPressed: _client.connect, icon: const Icon(Icons.refresh_rounded, size: 17), label: const Text('重新连接'))))
+        else if (_client.agents.isEmpty)
+          Expanded(child: Center(child: Text('该节点未配置 AI Agent', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))))
+        else if (wide)
+          Expanded(child: ListView.separated(padding: EdgeInsets.zero, itemCount: _client.agents.length, separatorBuilder: (_, _) => const SizedBox(height: 9), itemBuilder: (_, i) => tile(_client.agents[i])))
+        else
+          Expanded(child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: _client.agents.length, separatorBuilder: (_, _) => const SizedBox(width: 10), itemBuilder: (_, i) => tile(_client.agents[i], horizontal: true))),
+      ]),
     );
   }
 
+  Widget _buildWelcome(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SurfaceCard(radius: 20, child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 58, height: 58, decoration: BoxDecoration(gradient: LinearGradient(colors: [scheme.primary, const Color(0xFF6366F1)]), borderRadius: BorderRadius.circular(18)), child: Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 30)),
+      const SizedBox(height: 16),
+      Text('选择一个 Agent 开始', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+      const SizedBox(height: 6),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text('运行引擎在远端电脑上，手机只是对话与操作壳子。\nDSH 使用 ACP 结构化对话；Codex 使用 PTY 终端。', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: scheme.onSurfaceVariant))),
+    ])));
+  }
+
   Widget _buildConsole(BuildContext context) {
+    if (!_client.running && !_client.starting && _client.activeAgentId == null) {
+      return Column(children: [
+        if (_client.error != null && _client.error!.isNotEmpty) ...[InlineError(message: _client.error!, onDismiss: _client.clearError), const SizedBox(height: 10)],
+        Expanded(child: _buildWelcome(context)),
+      ]);
+    }
     final scheme = Theme.of(context).colorScheme;
     final hasSession = _client.running || _client.starting;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_client.error != null && _client.error!.isNotEmpty) ...[
-          InlineError(message: _client.error!, onDismiss: _client.clearError),
-          const SizedBox(height: 10),
-        ],
-        Expanded(
-          child: SurfaceCard(
-            padding: EdgeInsets.zero,
-            radius: 20,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.45,
-                      ),
-                      border: Border(
-                        bottom: BorderSide(color: scheme.outlineVariant),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: _client.running
-                                ? const Color(0xFF22C55E)
-                                : (_client.starting
-                                      ? const Color(0xFFF59E0B)
-                                      : scheme.outline),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            _client.activeAgentName == null
-                                ? '选择左侧 Agent 开始会话'
-                                : '${_client.activeAgentName}${_client.starting ? ' · 启动中' : (_client.running ? ' · 运行中' : ' · 已结束')}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        if (_client.activeAgentId != null)
-                          IconButton(
-                            tooltip: '清屏',
-                            onPressed: _client.clearOutput,
-                            icon: const Icon(
-                              Icons.cleaning_services_outlined,
-                              size: 18,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        if (hasSession)
-                          IconButton(
-                            tooltip: '结束会话',
-                            onPressed: _client.closeAgent,
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Stack(
-                        children: [
-                          TerminalView(
-                            _terminal,
-                            key: _terminalKey,
-                            controller: _terminalController,
-                            theme: TerminalThemes.defaultTheme,
-                            textStyle: const TerminalStyle(
-                              fontSize: 12.5,
-                              height: 1.35,
-                              fontFamily: 'JetBrainsMono',
-                              fontFamilyFallback: [
-                                'Menlo',
-                                'Courier New',
-                                'monospace',
-                              ],
-                            ),
-                            padding: const EdgeInsets.all(12),
-                            autofocus: true,
-                            deleteDetection: true,
-                            keyboardType: TextInputType.text,
-                          ),
-                          if (!hasSession && _client.activeAgentId == null)
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: Container(
-                                  color: const Color(0xCC0B1117),
-                                  child: Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(20),
-                                      child: Text(
-                                        '选择一个 Agent 开始会话。\nShell 已移至「终端」页面；Codex / DSH 为 PTY CLI，因此直接内嵌终端渲染。',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          height: 1.55,
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TerminalToolbar(
-          terminal: _terminal,
-          controller: _terminalController,
-          terminalKey: _terminalKey,
-          onInterrupt: _client.running ? _client.interrupt : null,
-          interruptLabel: '中断',
-        ),
-      ],
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_client.error != null && _client.error!.isNotEmpty) ...[InlineError(message: _client.error!, onDismiss: _client.clearError), const SizedBox(height: 10)],
+      Expanded(child: SurfaceCard(padding: EdgeInsets.zero, radius: 20, child: ClipRRect(borderRadius: BorderRadius.circular(20), child: Column(children: [
+        Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.45), border: Border(bottom: BorderSide(color: scheme.outlineVariant))), child: Row(children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: _client.running ? const Color(0xFF22C55E) : (_client.starting ? const Color(0xFFF59E0B) : scheme.outline), shape: BoxShape.circle)),
+          const SizedBox(width: 9),
+          Expanded(child: Text('${_client.activeAgentName ?? 'Agent'} · 终端模式${_client.starting ? ' · 启动中' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface))),
+          IconButton(tooltip: '清屏', onPressed: _client.clearOutput, icon: const Icon(Icons.cleaning_services_outlined, size: 18), visualDensity: VisualDensity.compact),
+          if (hasSession) IconButton(tooltip: '结束会话', onPressed: _client.closeAgent, icon: const Icon(Icons.close_rounded, size: 18), visualDensity: VisualDensity.compact),
+        ])),
+        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(18), child: TerminalView(_terminal, key: _terminalKey, controller: _terminalController, theme: TerminalThemes.defaultTheme, textStyle: const TerminalStyle(fontSize: 12.5, height: 1.35, fontFamily: 'JetBrainsMono', fontFamilyFallback: ['Menlo', 'Courier New', 'monospace']), padding: const EdgeInsets.all(12), autofocus: true, deleteDetection: true, keyboardType: TextInputType.text))),
+      ])))),
+      const SizedBox(height: 10),
+      TerminalToolbar(terminal: _terminal, controller: _terminalController, terminalKey: _terminalKey, onInterrupt: _client.running ? _client.interrupt : null, interruptLabel: '中断'),
+    ]);
+  }
+
+  Widget _buildChat(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final messages = _client.chatMessages;
+    return Column(children: [
+      if (_client.error != null && _client.error!.isNotEmpty) ...[InlineError(message: _client.error!, onDismiss: _client.clearError), const SizedBox(height: 8)],
+      Expanded(child: SurfaceCard(padding: EdgeInsets.zero, radius: 20, child: ClipRRect(borderRadius: BorderRadius.circular(20), child: Column(children: [
+        Container(padding: const EdgeInsets.fromLTRB(16, 12, 10, 12), decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.45), border: Border(bottom: BorderSide(color: scheme.outlineVariant))), child: Row(children: [
+          Container(width: 34, height: 34, decoration: BoxDecoration(gradient: LinearGradient(colors: [scheme.primary, const Color(0xFF6366F1)]), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.hub_rounded, size: 18, color: Colors.white)),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_client.activeAgentName ?? 'DSH', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+            const SizedBox(height: 1),
+            Text('DeepSeek Harness · 远端 ACP 引擎${_client.chatBusy ? ' · 生成中…' : ' · 在线'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant)),
+          ])),
+          IconButton(tooltip: '新对话', onPressed: _client.chatBusy ? null : _client.clearOutput, icon: const Icon(Icons.add_comment_outlined, size: 18), visualDensity: VisualDensity.compact),
+          IconButton(tooltip: '结束会话', onPressed: _client.closeAgent, icon: const Icon(Icons.close_rounded, size: 18), visualDensity: VisualDensity.compact),
+        ])),
+        Expanded(child: messages.isEmpty
+          ? _buildChatEmpty(context)
+          : ListView.builder(controller: _chatScroll, padding: const EdgeInsets.fromLTRB(14, 14, 14, 18), itemCount: messages.length, itemBuilder: (_, i) => _ChatBubble(message: messages[i]))),
+      ])))),
+      const SizedBox(height: 10),
+      Container(decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(22), border: Border.all(color: scheme.outlineVariant)), padding: const EdgeInsets.fromLTRB(14, 6, 6, 6), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(child: TextField(controller: _promptController, minLines: 1, maxLines: 4, textInputAction: TextInputAction.newline, decoration: InputDecoration(hintText: _client.chatBusy ? 'DSH 正在回复…' : '给 DSH 发消息，例如：分析当前项目结构', border: InputBorder.none, isDense: true), enabled: _client.running)),
+        const SizedBox(width: 6),
+        _client.chatBusy
+          ? IconButton(onPressed: _client.interrupt, style: IconButton.styleFrom(backgroundColor: scheme.errorContainer, foregroundColor: scheme.onErrorContainer), icon: const Icon(Icons.stop_rounded, size: 20))
+          : IconButton(onPressed: _client.running ? _sendPrompt : null, style: IconButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary), icon: const Icon(Icons.arrow_upward_rounded, size: 20)),
+      ])),
+    ]);
+  }
+
+  Widget _buildChatEmpty(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final suggestions = ['分析当前项目结构', '检查最近的代码改动', '帮我排查一个报错'];
+    return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 54, height: 54, decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.primary.withValues(alpha: 0.14)), child: Icon(Icons.auto_awesome_rounded, color: scheme.primary, size: 28)),
+      const SizedBox(height: 12),
+      Text('和远端 DSH 对话', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+      const SizedBox(height: 5),
+      Text('引擎运行在远端电脑，回复通过 WebRTC 之外的 E2EE 通道传回。', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant, height: 1.45)),
+      const SizedBox(height: 16),
+      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: suggestions.map((s) => ActionChip(label: Text(s, style: const TextStyle(fontSize: 11.5)), onPressed: () { _promptController.text = s; _sendPrompt(); })).toList()),
+    ])));
+  }
+}
+
+class _ChatBubble extends StatelessWidget {
+  const _ChatBubble({required this.message});
+  final AgentChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (message.role == 'system') {
+      return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)), child: Text(message.text, style: TextStyle(fontSize: 10.5, color: message.kind == 'error' ? scheme.error : scheme.onSurfaceVariant)))));
+    }
+    if (message.role == 'tool') {
+      return Padding(padding: const EdgeInsets.only(bottom: 10, left: 36), child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(10), border: Border.all(color: scheme.outlineVariant)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.build_outlined, size: 13, color: scheme.primary), const SizedBox(width: 6), Flexible(child: Text(message.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontFamily: 'JetBrainsMono', color: scheme.onSurfaceVariant)))])));
+    }
+    final isUser = message.role == 'user';
+    final bubble = Container(
+      constraints: const BoxConstraints(maxWidth: 520),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: isUser ? scheme.primary : scheme.surfaceContainerHighest.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.only(topLeft: const Radius.circular(18), topRight: const Radius.circular(18), bottomLeft: Radius.circular(isUser ? 18 : 5), bottomRight: Radius.circular(isUser ? 5 : 18)),
+        border: isUser ? null : Border.all(color: scheme.outlineVariant.withValues(alpha: 0.75)),
+      ),
+      child: SelectableText(
+        message.kind == 'thought' ? '思考：${message.text}${message.streaming ? '▍' : ''}' : '${message.text}${message.streaming ? '▍' : ''}',
+        style: TextStyle(fontSize: 13, height: 1.5, color: isUser ? scheme.onPrimary : (message.kind == 'thought' ? scheme.onSurfaceVariant : scheme.onSurface), fontStyle: message.kind == 'thought' ? FontStyle.italic : FontStyle.normal),
+      ),
     );
+    if (isUser) return Padding(padding: const EdgeInsets.only(bottom: 12, left: 44), child: Align(alignment: Alignment.centerRight, child: bubble));
+    return Padding(padding: const EdgeInsets.only(bottom: 12, right: 24), child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 28, height: 28, margin: const EdgeInsets.only(top: 2), decoration: BoxDecoration(gradient: LinearGradient(colors: [scheme.primary, const Color(0xFF6366F1)]), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.white)),
+      const SizedBox(width: 8),
+      Flexible(child: bubble),
+    ]));
   }
 }
 
 class _AgentTile extends StatelessWidget {
-  const _AgentTile({
-    required this.agent,
-    required this.active,
-    required this.busy,
-    required this.onTap,
-    this.horizontal = false,
-  });
-
+  const _AgentTile({required this.agent, required this.active, required this.busy, required this.onTap, this.horizontal = false});
   final AgentInfo agent;
   final bool active;
   final bool busy;
@@ -438,82 +299,23 @@ class _AgentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final enabled = agent.available && (!busy || active);
-    final icon = switch (agent.id) {
-      'shell' => Icons.terminal_rounded,
-      'dsh' => Icons.hub_rounded,
-      'codex' => Icons.code_rounded,
-      _ => Icons.smart_toy_outlined,
-    };
+    final isAcp = agent.kind == 'acp';
+    final icon = switch (agent.id) { 'shell' => Icons.terminal_rounded, 'dsh' => Icons.hub_rounded, 'codex' => Icons.code_rounded, _ => isAcp ? Icons.auto_awesome_rounded : Icons.smart_toy_outlined };
     final tile = Container(
-      width: horizontal ? 154 : null,
+      width: horizontal ? 168 : null,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: active
-            ? scheme.primary.withValues(alpha: 0.12)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: active
-              ? scheme.primary.withValues(alpha: 0.55)
-              : scheme.outlineVariant,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: (enabled ? scheme.primary : scheme.onSurfaceVariant)
-                  .withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: enabled ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  agent.name.isEmpty ? agent.id : agent.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: enabled ? scheme.onSurface : scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  agent.available ? agent.kind : (agent.hint ?? '未安装'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: enabled ? scheme.onSurfaceVariant : scheme.error,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (active) Icon(Icons.circle, size: 8, color: scheme.primary),
-        ],
-      ),
+      decoration: BoxDecoration(color: active ? scheme.primary.withValues(alpha: 0.14) : scheme.surfaceContainerHighest.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(14), border: Border.all(color: active ? scheme.primary.withValues(alpha: 0.6) : scheme.outlineVariant)),
+      child: Row(children: [
+        Container(width: 34, height: 34, decoration: BoxDecoration(color: (enabled ? scheme.primary : scheme.onSurfaceVariant).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: Icon(icon, size: 18, color: enabled ? scheme.primary : scheme.onSurfaceVariant)),
+        const SizedBox(width: 10),
+        Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(agent.name.isEmpty ? agent.id : agent.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: enabled ? scheme.onSurface : scheme.onSurfaceVariant)),
+          const SizedBox(height: 3),
+          Text(agent.available ? (isAcp ? '对话 · ACP' : '终端 · PTY') : (agent.hint ?? '未安装'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: enabled ? scheme.onSurfaceVariant : scheme.error)),
+        ])),
+        if (active) Icon(Icons.circle, size: 8, color: scheme.primary),
+      ]),
     );
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(14),
-        child: Opacity(opacity: enabled ? 1 : 0.72, child: tile),
-      ),
-    );
+    return Material(color: Colors.transparent, child: InkWell(onTap: enabled ? onTap : null, borderRadius: BorderRadius.circular(14), child: Opacity(opacity: enabled ? 1 : 0.72, child: tile)));
   }
 }

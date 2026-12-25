@@ -45,12 +45,14 @@ jobs:
         run: |
           cd client
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --split-per-abi
       - name: Stage artifact
         run: |
           mkdir -p dist
-          cp client/build/app/outputs/flutter-apk/app-release.apk dist/warpmesh-workbench-android.apk
-          sha256sum dist/warpmesh-workbench-android.apk > dist/warpmesh-workbench-android.apk.sha256
+          cp client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/warpmesh-workbench-android-arm64-v8a.apk
+          cp client/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/warpmesh-workbench-android-armeabi-v7a.apk
+          cp client/build/app/outputs/flutter-apk/app-x86_64-release.apk dist/warpmesh-workbench-android-x86_64.apk
+          for f in dist/*.apk; do sha256sum "$f" > "$f.sha256"; done
           ls -lh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

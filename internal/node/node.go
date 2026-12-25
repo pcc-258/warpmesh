@@ -244,6 +244,7 @@ type Node struct {
 	startedAt         time.Time
 	sessions          map[string]*TermSession
 	agentSessions     map[string]*TermSession
+	acpSessions       map[string]*acpSession
 	mediaPeerConns    map[string]*webrtc.PeerConnection
 	mediaChannels     map[string]*webrtc.DataChannel
 	mediaPendingICE   map[string][]webrtc.ICECandidateInit
@@ -336,6 +337,7 @@ func New(cfg Config) (*Node, error) {
 		startedAt:         time.Now(),
 		sessions:          make(map[string]*TermSession),
 		agentSessions:     make(map[string]*TermSession),
+		acpSessions:       make(map[string]*acpSession),
 		mediaPeerConns:    make(map[string]*webrtc.PeerConnection),
 		mediaChannels:     make(map[string]*webrtc.DataChannel),
 		mediaPendingICE:   make(map[string][]webrtc.ICECandidateInit),
@@ -566,6 +568,8 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		return a.handleAgentList(msg)
 	case protocol.TypeAgentStart:
 		return a.handleAgentStart(msg)
+	case protocol.TypeAgentPrompt:
+		return a.handleAgentPrompt(msg)
 	case protocol.TypeAgentInput:
 		return a.handleAgentInput(msg)
 	case protocol.TypeAgentResize:

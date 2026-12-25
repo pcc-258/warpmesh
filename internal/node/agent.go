@@ -3,6 +3,7 @@ package node
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -93,6 +94,13 @@ func (a *Node) handleAgentStart(msg protocol.Message) error {
 	if msg.Path != "" {
 		cwd = msg.Path
 	}
+	if cwd == "" && spec.Kind == "acp" {
+		if len(a.cfg.AllowPaths) > 0 {
+			cwd = a.cfg.AllowPaths[0]
+		} else if home, herr := os.UserHomeDir(); herr == nil {
+			cwd = home
+		}
+	}
 	if cwd != "" {
 		if !a.pathAllowed(cwd) {
 			return a.sendAgentError(msg, errors.New("working directory is outside the allowed directories"))
@@ -106,6 +114,10 @@ func (a *Node) handleAgentStart(msg protocol.Message) error {
 	spec.Kind = strings.TrimSpace(spec.Kind)
 	if spec.Kind == "" {
 		spec.Kind = "pty"
+	}
+	if spec.Kind == "acp" {
+		a.e2eeRemember(msg.SessionID, msg)
+		return a.startACPAgent(msg, spec, info, cwd)
 	}
 	if spec.Kind != "pty" {
 		return a.sendAgentError(msg, fmt.Errorf("agent kind %q is not implemented", spec.Kind))
@@ -180,6 +192,13 @@ func (a *Node) handleAgentResize(msg protocol.Message) error {
 }
 
 func (a *Node) handleAgentInterrupt(msg protocol.Message) error {
+	a.mu.Lock()
+	acp := a.acpSessions[msg.SessionID]
+	a.mu.Unlock()
+	if acp != nil {
+		acp.Cancel()
+		return nil
+	}
 	session := a.agentSession(msg.SessionID)
 	if session == nil {
 		return a.sendAgentError(msg, errors.New("agent session is not running"))
@@ -191,8 +210,13 @@ func (a *Node) handleAgentClose(msg protocol.Message) error {
 	a.mu.Lock()
 	session := a.agentSessions[msg.SessionID]
 	delete(a.agentSessions, msg.SessionID)
+	acp := a.acpSessions[msg.SessionID]
+	delete(a.acpSessions, msg.SessionID)
 	a.mu.Unlock()
 	a.e2eeForget(msg.SessionID)
+	if acp != nil {
+		return acp.Close()
+	}
 	if session != nil {
 		return session.Close()
 	}
