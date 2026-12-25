@@ -36,7 +36,7 @@ final class LocalNodeManager {
     }
 
     var nodeArguments: [String] {
-        let agents = "[{\"id\":\"codex\",\"name\":\"Codex\",\"kind\":\"pty\",\"command\":[\"/opt/homebrew/bin/codex\"]},{\"id\":\"dsh\",\"name\":\"DSH\",\"kind\":\"acp\",\"command\":[\"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh\",\"--profile\",\"acp\"]}]"
+        let agents = "[{\"id\":\"codex\",\"name\":\"Codex\",\"kind\":\"codex-json\",\"command\":[\"/opt/homebrew/bin/codex\"]},{\"id\":\"dsh\",\"name\":\"DSH\",\"kind\":\"acp\",\"command\":[\"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh\",\"--profile\",\"acp\"]}]"
         return [
             "-server=\(server)", "-data-dir=\(dataDir.path)", "-name=\(name)", "-shell=/bin/zsh",
             "-allow-paths=\(home.path),/tmp", "-ui-port=0", "-auto-vnc=false",

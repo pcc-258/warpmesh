@@ -96,11 +96,14 @@ type Message struct {
 	Entries []FileEntry `json:"entries,omitempty"`
 
 	// Agent sessions.
-	AgentID   string      `json:"agentId,omitempty"`
-	AgentName string      `json:"agentName,omitempty"`
-	AgentKind string      `json:"agentKind,omitempty"`
-	Agents    []AgentInfo `json:"agents,omitempty"`
-	Seq       int64       `json:"seq,omitempty"`
+	AgentID         string      `json:"agentId,omitempty"`
+	AgentName       string      `json:"agentName,omitempty"`
+	AgentKind       string      `json:"agentKind,omitempty"`
+	RemoteSessionID string      `json:"remoteSessionId,omitempty"`
+	ConfigID        string      `json:"configId,omitempty"`
+	ConfigValue     string      `json:"configValue,omitempty"`
+	Agents          []AgentInfo `json:"agents,omitempty"`
+	Seq             int64       `json:"seq,omitempty"`
 
 	// RTC configuration pushed by the server.
 	RTCConfig *RTCConfig `json:"rtcConfig,omitempty"`
@@ -201,19 +204,26 @@ const (
 	TypeNodeUpdateState = "node:update:state"
 
 	// Agent sessions.
-	TypeAgentList       = "agent:list"
-	TypeAgentListResult = "agent:list:result"
-	TypeAgentStart      = "agent:start"
-	TypeAgentStarted    = "agent:started"
-	TypeAgentInput      = "agent:input"
-	TypeAgentPrompt     = "agent:prompt"
-	TypeAgentMessage    = "agent:message"
-	TypeAgentOutput     = "agent:output"
-	TypeAgentResize     = "agent:resize"
-	TypeAgentInterrupt  = "agent:interrupt"
-	TypeAgentClose      = "agent:close"
-	TypeAgentExit       = "agent:exit"
-	TypeAgentError      = "agent:error"
+	TypeAgentList           = "agent:list"
+	TypeAgentListResult     = "agent:list:result"
+	TypeAgentStart          = "agent:start"
+	TypeAgentStarted        = "agent:started"
+	TypeAgentInput          = "agent:input"
+	TypeAgentPrompt         = "agent:prompt"
+	TypeAgentMessage        = "agent:message"
+	TypeAgentSessions       = "agent:sessions"
+	TypeAgentSessionsResult = "agent:sessions:result"
+	TypeAgentSessionNew     = "agent:session:new"
+	TypeAgentSessionResume  = "agent:session:resume"
+	TypeAgentSessionClose   = "agent:session:close"
+	TypeAgentSessionState   = "agent:session:state"
+	TypeAgentConfigSet      = "agent:config:set"
+	TypeAgentOutput         = "agent:output"
+	TypeAgentResize         = "agent:resize"
+	TypeAgentInterrupt      = "agent:interrupt"
+	TypeAgentClose          = "agent:close"
+	TypeAgentExit           = "agent:exit"
+	TypeAgentError          = "agent:error"
 
 	// Node-side simple actions.
 	TypeBrowserOpen = "browser:open"

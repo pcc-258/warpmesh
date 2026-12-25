@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ type acpSession struct {
 	pending   map[uint64]chan acpReply
 	nextID    uint64
 	acpSID    string
+	cwd       string
 	agentID   string
 	agentName string
 	kind      string
@@ -236,20 +238,41 @@ func (s *acpSession) initialize(cwd string) error {
 	if cwd == "" {
 		cwd = "."
 	}
-	var newRes struct {
-		SessionID string `json:"sessionId"`
+	s.cwd = cwd
+	return nil
+}
+
+func (s *acpSession) ensureSession() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cwd := s.cwd
+	if cwd == "" || cwd == "." {
+		cwd, _ = os.UserHomeDir()
 	}
-	if err := s.call(ctx, "session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}, &newRes); err != nil {
+	var raw json.RawMessage
+	if err := s.call(ctx, "session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}, &raw); err != nil {
 		return err
 	}
-	if newRes.SessionID == "" {
+	var res struct {
+		SessionID string `json:"sessionId"`
+	}
+	_ = json.Unmarshal(raw, &res)
+	if res.SessionID == "" {
 		return errors.New("acp: empty session id")
 	}
-	s.acpSID = newRes.SessionID
+	s.acpSID = res.SessionID
+	s.cwd = cwd
+	s.setSessionState(raw, cwd)
 	return nil
 }
 
 func (s *acpSession) Prompt(text string) error {
+	if s.acpSID == "" {
+		if err := s.ensureSession(); err != nil {
+			s.emit(map[string]any{"kind": "error", "error": err.Error()})
+			return nil
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	go func() {
 		defer cancel()
@@ -310,4 +333,204 @@ func (a *Node) handleAgentPrompt(msg protocol.Message) error {
 		return nil
 	}
 	return sess.Prompt(data)
+}
+
+// --- ACP session management / model config -------------------------------
+
+type acpSessionInfo struct {
+	SessionID string `json:"sessionId"`
+	Cwd       string `json:"cwd"`
+}
+
+type acpConfigOption struct {
+	ID           string           `json:"id"`
+	Name         string           `json:"name"`
+	Category     string           `json:"category"`
+	Type         string           `json:"type"`
+	CurrentValue string           `json:"currentValue"`
+	Choices      []map[string]any `json:"choices,omitempty"`
+}
+
+func (a *Node) acpSessionFor(sessionID string) *acpSession {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.acpSessions[sessionID]
+}
+
+func (s *acpSession) workspaces(a *Node) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	add := func(v string) {
+		v = strings.TrimSpace(v)
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	for _, w := range a.cfg.AgentWorkspaces {
+		add(w)
+	}
+	for _, w := range a.cfg.AllowPaths {
+		add(w)
+	}
+	return out
+}
+
+func (s *acpSession) listSessions(ctx context.Context, cwd string) ([]acpSessionInfo, error) {
+	params := map[string]any{}
+	if cwd != "" {
+		params["cwd"] = cwd
+	}
+	var res struct {
+		Sessions []acpSessionInfo `json:"sessions"`
+	}
+	if err := s.call(ctx, "session/list", params, &res); err != nil {
+		return nil, err
+	}
+	if res.Sessions == nil {
+		res.Sessions = []acpSessionInfo{}
+	}
+	return res.Sessions, nil
+}
+
+func parseConfigOptions(raw json.RawMessage) []acpConfigOption {
+	var rawOpts []struct {
+		ID                                 string `json:"id"`
+		Name, Category, Type, CurrentValue string
+		Options                            []struct {
+			Group   string                                      `json:"group"`
+			Name    string                                      `json:"name"`
+			Options []struct{ Value, Name, Description string } `json:"options"`
+		} `json:"options"`
+	}
+	_ = json.Unmarshal(raw, &rawOpts)
+	out := []acpConfigOption{}
+	for _, ro := range rawOpts {
+		opt := acpConfigOption{ID: ro.ID, Name: ro.Name, Category: ro.Category, Type: ro.Type, CurrentValue: ro.CurrentValue}
+		for _, g := range ro.Options {
+			for _, c := range g.Options {
+				opt.Choices = append(opt.Choices, map[string]any{"value": c.Value, "name": c.Name, "description": c.Description})
+			}
+		}
+		out = append(out, opt)
+	}
+	return out
+}
+
+func (s *acpSession) setSessionState(raw json.RawMessage, cwd string) {
+	var res struct {
+		SessionID     string          `json:"sessionId"`
+		ConfigOptions json.RawMessage `json:"configOptions"`
+	}
+	_ = json.Unmarshal(raw, &res)
+	if res.SessionID != "" {
+		s.acpSID = res.SessionID
+	}
+	opts := parseConfigOptions(res.ConfigOptions)
+	state := map[string]any{"sessionId": s.acpSID, "cwd": cwd, "configOptions": opts}
+	rawState, _ := json.Marshal(state)
+	_ = s.send(protocol.Message{Type: protocol.TypeAgentSessionState, SessionID: s.sessionID, AgentID: s.agentID, AgentName: s.agentName, AgentKind: "acp", Data: protocol.EncodeData(rawState)})
+}
+
+func (a *Node) handleAgentSessions(msg protocol.Message) error {
+	s := a.acpSessionFor(msg.SessionID)
+	if s == nil {
+		return a.sendAgentError(msg, errors.New("ACP 会话尚未启动"))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	sessions, err := s.listSessions(ctx, msg.Path)
+	if err != nil {
+		return a.sendAgentError(msg, err)
+	}
+	payload, _ := json.Marshal(map[string]any{"sessions": sessions, "workspaces": s.workspaces(a), "activeSessionId": s.acpSID})
+	return s.send(protocol.Message{Type: protocol.TypeAgentSessionsResult, SessionID: s.sessionID, AgentID: s.agentID, AgentKind: "acp", Data: protocol.EncodeData(payload)})
+}
+
+func (a *Node) handleAgentSessionNew(msg protocol.Message) error {
+	s := a.acpSessionFor(msg.SessionID)
+	if s == nil {
+		return a.sendAgentError(msg, errors.New("ACP 会话尚未启动"))
+	}
+	cwd := msg.Path
+	if cwd == "" {
+		cwd = defaultAllowedDir(a)
+	}
+	if cwd != "" && !a.pathAllowed(cwd) {
+		return a.sendAgentError(msg, errors.New("工作区不在节点允许目录内"))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	var raw json.RawMessage
+	if err := s.call(ctx, "session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}, &raw); err != nil {
+		return a.sendAgentError(msg, err)
+	}
+	s.cwd = cwd
+	s.setSessionState(raw, cwd)
+	return nil
+}
+
+func (a *Node) handleAgentSessionResume(msg protocol.Message) error {
+	s := a.acpSessionFor(msg.SessionID)
+	if s == nil {
+		return a.sendAgentError(msg, errors.New("ACP 会话尚未启动"))
+	}
+	cwd := msg.Path
+	if cwd != "" && !a.pathAllowed(cwd) {
+		return a.sendAgentError(msg, errors.New("工作区不在节点允许目录内"))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	var raw json.RawMessage
+	if err := s.call(ctx, "session/resume", map[string]any{"sessionId": msg.RemoteSessionID, "cwd": cwd}, &raw); err != nil {
+		return a.sendAgentError(msg, err)
+	}
+	s.cwd = cwd
+	var res struct {
+		SessionID string `json:"sessionId"`
+	}
+	_ = json.Unmarshal(raw, &res)
+	if res.SessionID == "" {
+		s.acpSID = msg.RemoteSessionID
+	} else {
+		s.acpSID = res.SessionID
+	}
+	s.setSessionState(raw, cwd)
+	return nil
+}
+
+func (a *Node) handleAgentSessionClose(msg protocol.Message) error {
+	s := a.acpSessionFor(msg.SessionID)
+	if s == nil {
+		return a.sendAgentError(msg, errors.New("ACP 会话尚未启动"))
+	}
+	id := msg.RemoteSessionID
+	if id == "" {
+		id = s.acpSID
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_ = s.call(ctx, "session/close", map[string]any{"sessionId": id}, nil)
+	if id == s.acpSID {
+		s.acpSID = ""
+		s.cwd = ""
+	}
+	payload, _ := json.Marshal(map[string]any{"closed": id})
+	_ = s.send(protocol.Message{Type: protocol.TypeAgentSessionState, SessionID: s.sessionID, AgentID: s.agentID, AgentKind: "acp", Data: protocol.EncodeData(payload)})
+	return nil
+}
+
+func (a *Node) handleAgentConfigSet(msg protocol.Message) error {
+	s := a.acpSessionFor(msg.SessionID)
+	if s == nil {
+		return a.sendAgentError(msg, errors.New("ACP 会话尚未启动"))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var raw json.RawMessage
+	if err := s.call(ctx, "session/set_config_option", map[string]any{"sessionId": s.acpSID, "configId": msg.ConfigID, "value": msg.ConfigValue}, &raw); err != nil {
+		return a.sendAgentError(msg, err)
+	}
+	s.setSessionState(raw, s.cwd)
+	return nil
 }

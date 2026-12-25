@@ -59,6 +59,12 @@ class AgentClient {
   String? activeAgentKind;
   final List<AgentChatMessage> chatMessages = [];
   bool chatBusy = false;
+  List<Map<String, dynamic>> remoteSessions = [];
+  List<String> workspaces = [];
+  String? activeRemoteSessionId;
+  String? activeWorkspace;
+  List<Map<String, dynamic>> configOptions = [];
+  bool sessionsLoading = false;
   List<AgentInfo> agents = const [];
   int lastSeq = 0;
   bool _disposed = false;
@@ -133,6 +139,15 @@ class AgentClient {
           activeAgentKind = (message['agentKind'] as String?) ?? 'pty';
           chatBusy = false;
           error = null;
+          remoteSessions = [];
+          workspaces = [];
+          activeRemoteSessionId = null;
+          activeWorkspace = null;
+          configOptions = [];
+          if (activeAgentKind == 'acp') {
+            sessionsLoading = true;
+            _send({'type': 'agent:sessions'});
+          }
         case 'agent:output':
           final bytes = await openSessionPayload(_e2ee, message);
           if (bytes != null && bytes.isNotEmpty) _rawBytes.add(bytes);
@@ -143,6 +158,10 @@ class AgentClient {
           if (bytes != null && bytes.isNotEmpty) {
             _handleAgentMessage(utf8.decode(bytes));
           }
+        case 'agent:sessions:result':
+          _applySessionList(message);
+        case 'agent:session:state':
+          _applySessionState(message);
         case 'agent:exit':
           running = false;
           starting = false;
@@ -217,6 +236,114 @@ class AgentClient {
     } catch (_) {}
   }
 
+  Map<String, dynamic>? _decodeControl(Map<String, dynamic> message) {
+    final raw = message['data'];
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = utf8.decode(base64Decode(raw));
+      final obj = jsonDecode(decoded);
+      return obj is Map<String, dynamic> ? obj : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _applySessionList(Map<String, dynamic> message) {
+    final obj = _decodeControl(message);
+    if (obj == null) return;
+    sessionsLoading = false;
+    final rawSessions = obj['sessions'];
+    remoteSessions = rawSessions is List ? rawSessions.whereType<Map<String, dynamic>>().toList(growable: false) : [];
+    final rawWs = obj['workspaces'];
+    workspaces = rawWs is List ? rawWs.whereType<String>().toList(growable: false) : [];
+    final active = obj['activeSessionId'];
+    if (active is String && active.isNotEmpty) activeRemoteSessionId = active;
+    onChanged();
+  }
+
+  void _applySessionState(Map<String, dynamic> message) {
+    final obj = _decodeControl(message);
+    if (obj == null) return;
+    if (obj['closed'] is String) {
+      final closed = obj['closed'] as String;
+      remoteSessions = remoteSessions.where((s) => s['sessionId'] != closed).toList(growable: false);
+      if (closed == activeRemoteSessionId) {
+        activeRemoteSessionId = null;
+        activeWorkspace = null;
+        chatMessages.clear();
+      }
+      onChanged();
+      return;
+    }
+    final sid = obj['sessionId'] as String?;
+    if (sid == null || sid.isEmpty) return;
+    final isNewSelection = sid != activeRemoteSessionId;
+    activeRemoteSessionId = sid;
+    activeWorkspace = obj['cwd'] as String?;
+    final rawOpts = obj['configOptions'];
+    configOptions = rawOpts is List ? rawOpts.whereType<Map<String, dynamic>>().toList(growable: false) : [];
+    if (isNewSelection) {
+      chatMessages.clear();
+      chatBusy = false;
+      final ws = activeWorkspace ?? '';
+      final base = ws.split('/').where((p) => p.isNotEmpty).lastOrNull ?? ws;
+      chatMessages.add(AgentChatMessage(role: 'system', text: '会话已就绪 · 工作区 $base'));
+    }
+    if (activeWorkspace != null) {
+      if (!workspaces.contains(activeWorkspace)) workspaces = [...workspaces, activeWorkspace!];
+      final exists = remoteSessions.any((s) => s['sessionId'] == sid);
+      if (!exists) {
+        remoteSessions = [...remoteSessions, {'sessionId': sid, 'cwd': activeWorkspace}];
+      }
+    }
+    onChanged();
+  }
+
+  void refreshSessions({String? cwd}) {
+    if (!connected || activeAgentKind != 'acp') return;
+    sessionsLoading = true;
+    _send({'type': 'agent:sessions', if (cwd != null && cwd.isNotEmpty) 'path': cwd});
+    onChanged();
+  }
+
+  void createSession(String cwd) {
+    if (!connected || activeAgentKind != 'acp') return;
+    chatMessages.clear();
+    chatBusy = false;
+    _send({'type': 'agent:session:new', 'path': cwd});
+    onChanged();
+  }
+
+  void resumeSession(String sessionId, String cwd) {
+    if (!connected || activeAgentKind != 'acp') return;
+    chatBusy = false;
+    _send({'type': 'agent:session:resume', 'remoteSessionId': sessionId, 'path': cwd});
+    onChanged();
+  }
+
+  void closeRemoteSession(String sessionId) {
+    if (!connected || activeAgentKind != 'acp') return;
+    _send({'type': 'agent:session:close', 'remoteSessionId': sessionId});
+  }
+
+  void setConfigOption(String configId, String value) {
+    if (!connected || activeAgentKind != 'acp') return;
+    _send({'type': 'agent:config:set', 'configId': configId, 'configValue': value});
+  }
+
+  String? get currentModelName {
+    for (final o in configOptions) {
+      if (o['id'] == 'model') {
+        final value = o['currentValue'] as String? ?? '';
+        for (final c in (o['choices'] as List? ?? const []).whereType<Map<String, dynamic>>()) {
+          if (c['value'] == value) return c['name'] as String? ?? value;
+        }
+        return value;
+      }
+    }
+    return null;
+  }
+
   void sendPrompt(String text) {
     if (!running || text.trim().isEmpty) return;
     if (activeAgentKind == 'acp') {
@@ -268,6 +395,11 @@ class AgentClient {
     activeAgentId = agent.id;
     activeAgentName = agent.name;
     activeAgentKind = agent.kind;
+    remoteSessions = [];
+    workspaces = [];
+    activeRemoteSessionId = null;
+    activeWorkspace = null;
+    configOptions = [];
     starting = true;
     error = null;
     _send({
@@ -323,6 +455,11 @@ class AgentClient {
     activeAgentId = null;
     activeAgentName = null;
     activeAgentKind = null;
+    remoteSessions = [];
+    workspaces = [];
+    activeRemoteSessionId = null;
+    activeWorkspace = null;
+    configOptions = [];
     onChanged();
   }
 

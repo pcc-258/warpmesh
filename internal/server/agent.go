@@ -75,6 +75,8 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		switch msg.Type {
 		case protocol.TypeAgentList, protocol.TypeAgentStart, protocol.TypeAgentInput, protocol.TypeAgentPrompt,
 			protocol.TypeAgentResize, protocol.TypeAgentInterrupt, protocol.TypeAgentClose,
+			protocol.TypeAgentSessions, protocol.TypeAgentSessionNew, protocol.TypeAgentSessionResume,
+			protocol.TypeAgentSessionClose, protocol.TypeAgentConfigSet,
 			protocol.TypeBrowserOpen, protocol.TypeMediaPlay:
 			msg.SessionID = sessionID
 			if err := node.write(msg); err != nil {

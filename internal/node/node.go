@@ -46,6 +46,7 @@ type Config struct {
 	STUNServers     []string
 	ICEServers      []webrtc.ICEServer
 	Agents          []AgentSpec
+	AgentWorkspaces []string
 	ScreenMedia     bool
 	CaptureHelper   string
 	VideoFPS        int
@@ -245,6 +246,7 @@ type Node struct {
 	sessions          map[string]*TermSession
 	agentSessions     map[string]*TermSession
 	acpSessions       map[string]*acpSession
+	codexSessions     map[string]*codexChatSession
 	mediaPeerConns    map[string]*webrtc.PeerConnection
 	mediaChannels     map[string]*webrtc.DataChannel
 	mediaPendingICE   map[string][]webrtc.ICECandidateInit
@@ -338,6 +340,7 @@ func New(cfg Config) (*Node, error) {
 		sessions:          make(map[string]*TermSession),
 		agentSessions:     make(map[string]*TermSession),
 		acpSessions:       make(map[string]*acpSession),
+		codexSessions:     make(map[string]*codexChatSession),
 		mediaPeerConns:    make(map[string]*webrtc.PeerConnection),
 		mediaChannels:     make(map[string]*webrtc.DataChannel),
 		mediaPendingICE:   make(map[string][]webrtc.ICECandidateInit),
@@ -570,6 +573,16 @@ func (a *Node) handleMessage(msg protocol.Message) (err error) {
 		return a.handleAgentStart(msg)
 	case protocol.TypeAgentPrompt:
 		return a.handleAgentPrompt(msg)
+	case protocol.TypeAgentSessions:
+		return a.handleAgentSessions(msg)
+	case protocol.TypeAgentSessionNew:
+		return a.handleAgentSessionNew(msg)
+	case protocol.TypeAgentSessionResume:
+		return a.handleAgentSessionResume(msg)
+	case protocol.TypeAgentSessionClose:
+		return a.handleAgentSessionClose(msg)
+	case protocol.TypeAgentConfigSet:
+		return a.handleAgentConfigSet(msg)
 	case protocol.TypeAgentInput:
 		return a.handleAgentInput(msg)
 	case protocol.TypeAgentResize:

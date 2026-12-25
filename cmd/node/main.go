@@ -68,6 +68,7 @@ func main() {
 	autoVNC := flag.Bool("auto-vnc", envOr("WARPMESH_NODE_AUTO_VNC", "1") != "0", "auto start a local VNC server for remote desktop")
 	updateService := flag.String("update-service", envOr("WARPMESH_NODE_UPDATE_SERVICE", ""), "systemd service to restart after a staged update")
 	agentsJSON := flag.String("agents", envOr("WARPMESH_NODE_AGENTS", ""), "JSON array of agent specs: [{id,name,kind,command,cwd}]")
+	agentWorkspaces := flag.String("agent-workspaces", envOr("WARPMESH_NODE_AGENT_WORKSPACES", ""), "comma-separated default workspace directories shown by the mobile ACP session manager")
 	screenMedia := flag.Bool("screen-media", envOr("WARPMESH_NODE_SCREEN_MEDIA", "0") == "1", "enable native WebRTC screen media signalling")
 	captureHelper := flag.String("capture-helper", envOr("WARPMESH_NODE_CAPTURE_HELPER", ""), "path to the platform screen capture/encode helper (or 'builtin')")
 	videoFPS := flag.Int("video-fps", envInt("WARPMESH_NODE_VIDEO_FPS", 30), "WebRTC H264 video target FPS")
@@ -132,6 +133,7 @@ func main() {
 		Forwards:        forwards,
 		STUNServers:     stunServers,
 		Agents:          agents,
+		AgentWorkspaces: splitComma(*agentWorkspaces),
 		ScreenMedia:     *screenMedia,
 		CaptureHelper:   *captureHelper,
 		VideoFPS:        *videoFPS,

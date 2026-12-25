@@ -254,7 +254,7 @@ func (s *Server) routeNodeMessage(deviceID string, msg protocol.Message) {
 			_ = sess.browser.Close()
 		}
 	case protocol.TypeAgentListResult, protocol.TypeAgentStarted, protocol.TypeAgentOutput, protocol.TypeAgentMessage,
-		protocol.TypeAgentExit, protocol.TypeAgentError, protocol.TypeRPCResult:
+		protocol.TypeAgentExit, protocol.TypeAgentError, protocol.TypeAgentSessionsResult, protocol.TypeAgentSessionState, protocol.TypeRPCResult:
 		s.sessionsMu.RLock()
 		sess := s.agents[msg.SessionID]
 		s.sessionsMu.RUnlock()

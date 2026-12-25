@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-25 15:25 CST
+> **最后更新：** 2026-12-25 15:36 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-25 15:40 手机端会话管理工作区 + Codex 对话 + 窄屏修复
+
+- 根因：手机 AgentScreen 选择区高度 110px 被子标题挤占，两个引擎按钮被裁掉；Codex 仍为 pty 终端；DSH 无工作区/会话管理。
+- Node ACP 新增 session/list、session/new、session/resume、session/close、session/set_config_option（模型选择）；新增 codex_agent.go 以 `codex exec --json` 与 resume 线程输出聊天事件；Node flag `-agent-workspaces` 默认工作区（Mac 配置 multi-workspace、home）。
+- Flutter AgentClient 新增 remoteSessions/workspaces/configOptions/activeRemoteSessionId；AgentScreen 新增 DSH 会话管理抽屉：工作区选择、新建会话、历史会话恢复/删除、模型切换；窄屏引擎条改为 122px 紧凑横向完整显示；DSH 必须先选择/新建会话；Codex 改走对话页（codex-json）；版本 1.2.2+8。
 
 ### 2026-12-25 15:25 Android 应用内自动更新
 
