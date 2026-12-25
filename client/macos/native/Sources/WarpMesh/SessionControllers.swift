@@ -546,7 +546,7 @@ final class AgentViewController: NSViewController {
                 case "agent:started":
                     self.starting = false; self.running = true
                     let kind = (obj["agentKind"] as? String) ?? "pty"
-                    if kind == "acp" {
+                    if kind == "acp" || kind == "codex-json" {
                         self.chatBusy = false
                         self.clearChat()
                         _ = self.addRow(role: "system", text: "已连接 \(self.activeAgent?.name ?? "DSH") · 远端 ACP 引擎")
@@ -643,7 +643,7 @@ final class AgentViewController: NSViewController {
     private func rebuildAgents() {
         agentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for agent in agents {
-            let kindText = agent.kind == "acp" ? "对话 · ACP" : "终端 · PTY"
+            let kindText = agent.kind == "acp" ? "对话 · ACP" : (agent.kind == "codex-json" ? "对话 · Codex" : "终端 · PTY")
             let b = ClosureButton(title: agent.available ? "\(agent.name)  ·  \(kindText)" : "\(agent.name) · 不可用") { [weak self] in self?.start(agent) }
             b.isEnabled = agent.available && !running && !starting
             b.contentTintColor = agent.available ? WMTheme.text : WMTheme.muted
@@ -655,7 +655,7 @@ final class AgentViewController: NSViewController {
 
     private func updateStatus() {
         if let agent = activeAgent {
-            let mode = agent.kind == "acp" ? "对话" : "终端"
+            let mode = (agent.kind == "acp" || agent.kind == "codex-json") ? "对话" : "终端"
             statusLabel.stringValue = "\(agent.name) · \(mode)\(starting ? " · 启动中" : (running ? (chatBusy ? " · 生成中" : " · 运行中") : " · 已结束"))"
             statusLabel.textColor = running ? WMTheme.green : WMTheme.yellow
         } else {
