@@ -316,8 +316,9 @@ func (s *acpSession) Close() error {
 func (a *Node) handleAgentPrompt(msg protocol.Message) error {
 	a.mu.Lock()
 	sess := a.acpSessions[msg.SessionID]
+	codex := a.codexSessions[msg.SessionID]
 	a.mu.Unlock()
-	if sess == nil {
+	if sess == nil && codex == nil {
 		// Fall back: allow a prompt on a PTY session as a line of input.
 		return a.handleAgentInput(msg)
 	}
@@ -330,6 +331,10 @@ func (a *Node) handleAgentPrompt(msg protocol.Message) error {
 		data = string(plain)
 	}
 	if strings.TrimSpace(data) == "" {
+		return nil
+	}
+	if codex != nil {
+		codex.Prompt(data)
 		return nil
 	}
 	return sess.Prompt(data)

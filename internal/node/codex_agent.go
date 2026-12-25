@@ -18,7 +18,6 @@ import (
 // same agent:message envelopes as the ACP adapter so clients render a chat page
 // instead of a terminal.
 type codexChatSession struct {
-	a         *Node
 	sessionID string
 	agentID   string
 	agentName string
@@ -43,7 +42,7 @@ func (a *Node) startCodexChat(msg protocol.Message, spec AgentSpec, info protoco
 		cwd = defaultAllowedDir(a)
 	}
 	a.e2eeRemember(msg.SessionID, msg)
-	sess := &codexChatSession{a: a, sessionID: msg.SessionID, agentID: spec.ID, agentName: info.Name, cwd: cwd, bin: bin, send: a.sendAgentMessageFor(msg.SessionID)}
+	sess := &codexChatSession{sessionID: msg.SessionID, agentID: spec.ID, agentName: info.Name, cwd: cwd, bin: bin, send: a.sendAgentMessageFor(msg.SessionID)}
 	a.mu.Lock()
 	prev := a.codexSessions[msg.SessionID]
 	a.codexSessions[msg.SessionID] = sess

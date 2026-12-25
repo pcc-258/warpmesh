@@ -119,6 +119,9 @@ func (a *Node) handleAgentStart(msg protocol.Message) error {
 		a.e2eeRemember(msg.SessionID, msg)
 		return a.startACPAgent(msg, spec, info, cwd)
 	}
+	if spec.Kind == "codex-json" {
+		return a.startCodexChat(msg, spec, info, cwd)
+	}
 	if spec.Kind != "pty" {
 		return a.sendAgentError(msg, fmt.Errorf("agent kind %q is not implemented", spec.Kind))
 	}
@@ -194,9 +197,14 @@ func (a *Node) handleAgentResize(msg protocol.Message) error {
 func (a *Node) handleAgentInterrupt(msg protocol.Message) error {
 	a.mu.Lock()
 	acp := a.acpSessions[msg.SessionID]
+	codex := a.codexSessions[msg.SessionID]
 	a.mu.Unlock()
 	if acp != nil {
 		acp.Cancel()
+		return nil
+	}
+	if codex != nil {
+		codex.Cancel()
 		return nil
 	}
 	session := a.agentSession(msg.SessionID)
@@ -212,10 +220,16 @@ func (a *Node) handleAgentClose(msg protocol.Message) error {
 	delete(a.agentSessions, msg.SessionID)
 	acp := a.acpSessions[msg.SessionID]
 	delete(a.acpSessions, msg.SessionID)
+	codex := a.codexSessions[msg.SessionID]
+	delete(a.codexSessions, msg.SessionID)
 	a.mu.Unlock()
 	a.e2eeForget(msg.SessionID)
 	if acp != nil {
 		return acp.Close()
+	}
+	if codex != nil {
+		codex.Close()
+		return nil
 	}
 	if session != nil {
 		return session.Close()
