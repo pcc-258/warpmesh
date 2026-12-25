@@ -88,7 +88,6 @@ type mqttSession struct {
 	mu       sync.Mutex
 	conn     net.Conn
 	reader   *bufio.Reader
-	packetID uint16
 }
 
 func (s *mqttSession) Descriptor() ThingDescriptor {
