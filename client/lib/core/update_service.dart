@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -66,7 +68,7 @@ class LatestRelease {
     );
   }
 
-  ReleaseAsset? assetForCurrentPlatform() {
+  ReleaseAsset? assetForCurrentPlatform({String? androidAbi}) {
     if (kIsWeb) return null;
     String key;
     final extensions = <String>[];
@@ -87,16 +89,50 @@ class LatestRelease {
       case TargetPlatform.fuchsia:
         return null;
     }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      ReleaseAsset? universal;
+      final apks = assets.where((a) {
+        final lower = a.name.toLowerCase();
+        return lower.contains('android') && lower.endsWith('.apk');
+      }).toList(growable: false);
+      if (androidAbi != null && androidAbi.isNotEmpty) {
+        final abi = androidAbi.toLowerCase();
+        for (final asset in apks) {
+          if (asset.name.toLowerCase().contains(abi)) return asset;
+        }
+      }
+      for (final asset in apks) {
+        if (asset.name.toLowerCase() == 'warpmesh-workbench-android.apk') {
+          universal = asset;
+          break;
+        }
+      }
+      if (universal != null) return universal;
+      if (apks.isNotEmpty) return apks.first;
+      return null;
+    }
     for (final asset in assets) {
       final lower = asset.name.toLowerCase();
       if (lower.contains(key) && extensions.any(lower.endsWith)) return asset;
     }
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      for (final asset in assets) {
-        if (asset.name.toLowerCase().endsWith('.apk')) return asset;
-      }
+    return null;
+  }
+
+  ReleaseAsset? checksumAssetFor(ReleaseAsset asset) {
+    final wanted = '${asset.name}.sha256'.toLowerCase();
+    for (final candidate in assets) {
+      if (candidate.name.toLowerCase() == wanted) return candidate;
     }
     return null;
+  }
+
+  Future<String?> androidAbi() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await const MethodChannel('com.pcc258.warpmesh_workbench/updater').invokeMethod<String>('abi');
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -139,6 +175,15 @@ class UpdateService {
     return info.version;
   }
 
+  Future<String?> androidAbi() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await const MethodChannel('com.pcc258.warpmesh_workbench/updater').invokeMethod<String>('abi');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<LatestRelease> fetchLatestRelease() async {
     final response = await _client
         .get(
@@ -169,11 +214,12 @@ class UpdateService {
     final current = await currentVersion();
     final latest = await fetchLatestRelease();
     final hasUpdate = compareVersions(latest.tagName, current) > 0;
+    final abi = await androidAbi();
     return UpdateCheckResult(
       currentVersion: current,
       latest: latest,
       hasUpdate: hasUpdate,
-      asset: latest.assetForCurrentPlatform(),
+      asset: latest.assetForCurrentPlatform(androidAbi: abi),
     );
   }
 
@@ -201,7 +247,25 @@ class UpdateService {
         onProgress(received / total);
       }
     }
-    return builder.takeBytes();
+    final bytes = builder.takeBytes();
+    await _verifyChecksum(asset, bytes);
+    return bytes;
+  }
+
+  Future<void> _verifyChecksum(ReleaseAsset asset, Uint8List bytes) async {
+    final checksumUrl = Uri.parse('${asset.downloadUrl.toString()}.sha256');
+    final response = await _client
+        .get(checksumUrl, headers: {'User-Agent': 'warpmesh-workbench'})
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) return;
+    final match = RegExp(r'([0-9a-fA-F]{64})').firstMatch(response.body);
+    if (match == null) return;
+    final expected = match.group(1)!.toLowerCase();
+    final digest = await Sha256().hash(bytes);
+    final actual = digest.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    if (actual != expected) {
+      throw const UpdateException('更新包 SHA-256 校验失败，已取消安装');
+    }
   }
 
   Future<String> installDownloaded({

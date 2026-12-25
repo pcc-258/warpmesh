@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_controller.dart';
+import '../core/update_service.dart';
 import '../platform/host_bridge.dart';
 import '../widgets/ui.dart';
 import 'devices_page.dart';
@@ -31,6 +32,108 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  UpdateService? _updateService;
+  UpdateCheckResult? _pendingUpdate;
+  bool _updating = false;
+  double? _updateProgress;
+  String? _updateMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateService = UpdateService(baseUrl: widget.controller.serverUrl);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _autoCheckUpdate());
+  }
+
+  @override
+  void dispose() {
+    _updateService?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _autoCheckUpdate() async {
+    try {
+      final result = await _updateService!.checkForUpdate();
+      if (!mounted) return;
+      if (result.hasUpdate && result.asset != null) {
+        setState(() => _pendingUpdate = result);
+      }
+    } catch (_) {
+      // Startup check is silent; Settings keeps a manual check button.
+    }
+  }
+
+  Future<void> _startUpdate() async {
+    final result = _pendingUpdate;
+    final service = _updateService;
+    if (result == null || service == null || _updating) return;
+    final asset = result.asset;
+    if (asset == null) return;
+    setState(() {
+      _updating = true;
+      _updateProgress = 0;
+      _updateMessage = '正在下载 ${asset.name}…';
+    });
+    try {
+      final bytes = await service.downloadAsset(
+        asset,
+        onProgress: (p) {
+          if (mounted) setState(() => _updateProgress = p);
+        },
+      );
+      if (!mounted) return;
+      setState(() => _updateMessage = 'SHA-256 校验通过，正在打开系统安装器…');
+      final message = await service.installDownloaded(name: asset.name, bytes: bytes);
+      if (!mounted) return;
+      final needsPermission = message.contains('授权页');
+      setState(() {
+        _updating = false;
+        _updateProgress = null;
+        _updateMessage = message;
+        if (!needsPermission) _pendingUpdate = null;
+      });
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _updating = false;
+        _updateProgress = null;
+        _updateMessage = e is UpdateException ? e.message : '自动更新失败，请检查网络后重试';
+      });
+    }
+  }
+
+  Widget _withUpdateBanner(Widget shell) {
+    final pending = _pendingUpdate;
+    if (pending == null && !_updating) return shell;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(children: [
+      Material(
+        color: scheme.primaryContainer,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            child: Row(children: [
+              Icon(Icons.system_update_alt_rounded, size: 19, color: scheme.onPrimaryContainer),
+              const SizedBox(width: 9),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(pending != null ? '发现新版本 ${pending.latest.tagName}（当前 v${pending.currentVersion}）' : '正在自动更新', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: scheme.onPrimaryContainer)),
+                const SizedBox(height: 2),
+                Text(_updateMessage ?? '应用内下载并安装，无需打开浏览器', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.onPrimaryContainer.withValues(alpha: 0.85))),
+                if (_updateProgress != null) Padding(padding: const EdgeInsets.only(top: 5), child: LinearProgressIndicator(value: _updateProgress, minHeight: 3, backgroundColor: scheme.onPrimaryContainer.withValues(alpha: 0.15), color: scheme.primary)),
+              ])),
+              if (!_updating) ...[
+                TextButton(onPressed: _startUpdate, child: Text(_updateMessage != null && _updateMessage!.contains('授权') ? '继续更新' : '立即更新')),
+                IconButton(tooltip: '稍后', onPressed: () => setState(() { _pendingUpdate = null; _updateMessage = null; }), icon: Icon(Icons.close_rounded, size: 18, color: scheme.onPrimaryContainer)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+      Expanded(child: shell),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +166,7 @@ class _HomeShellState extends State<HomeShell> {
     final index = _index.clamp(0, entries.length - 1);
     final settingsIndex = entries.length - 1;
 
-    return LayoutBuilder(
+    return _withUpdateBanner(LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 880;
         if (wide) {
@@ -215,7 +318,7 @@ class _HomeShellState extends State<HomeShell> {
           ),
         );
       },
-    );
+    ));
   }
 
   IconData _outlinedIcon(IconData icon) {

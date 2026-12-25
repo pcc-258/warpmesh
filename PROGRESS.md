@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-25 15:11 CST
+> **最后更新：** 2026-12-25 15:25 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,13 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-25 15:25 Android 应用内自动更新
+
+- `UpdateService` 新增 ABI 探测（Kotlin MainActivity `abi` 方法返回 Build.SUPPORTED_ABIS[0]）与按 ABI 选择 split APK（arm64-v8a / armeabi-v7a / x86_64，兼容旧 universal 包）。
+- 下载 APK 后自动请求同名 `.sha256` 并用 cryptography Sha256 校验，校验失败拒绝安装。
+- `HomeShell` 启动后静默检查 `/api/latest-release`；有新版时顶部显示更新横幅（版本对比、立即更新、稍后），应用内下载、校验、经 FileProvider 打开系统安装器，无需打开 GitHub；`UpdateCard` 手动检查同样使用新逻辑。
+- 版本 bump `1.2.1+7`，为 Android 自动升级链路发布新 split APK。
 
 ### 2026-12-25 15:10 PC 桌面端 Agent UI 自适应重设计
 
