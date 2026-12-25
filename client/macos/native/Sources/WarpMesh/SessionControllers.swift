@@ -193,6 +193,81 @@ final class TerminalViewController: NSViewController {
 
 // MARK: - Agent
 
+// MARK: - Desktop chat bubbles
+
+final class AgentBubbleRow: NSView {
+    let role: String
+    let kind: String
+    let bubble = NSView()
+    let textLabel = NSTextField(wrappingLabelWithString: "")
+    var rawText: String
+
+    init(role: String, text: String, kind: String = "text") {
+        self.role = role; self.kind = kind; self.rawText = text
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        bubble.translatesAutoresizingMaskIntoConstraints = false
+        bubble.wantsLayer = true
+        bubble.layer?.cornerRadius = role == "user" ? 16 : 13
+        let isUser = role == "user"
+        let isTool = role == "tool"
+        let isSystem = role == "system"
+        let bg: NSColor
+        if isUser { bg = NSColor(red: 0.12, green: 0.54, blue: 0.55, alpha: 1) }
+        else if isTool { bg = NSColor(red: 0.12, green: 0.15, blue: 0.19, alpha: 1) }
+        else if isSystem { bg = NSColor(red: 0.10, green: 0.12, blue: 0.15, alpha: 1) }
+        else if kind == "thought" { bg = NSColor(red: 0.085, green: 0.10, blue: 0.13, alpha: 1) }
+        else { bg = NSColor(red: 0.10, green: 0.125, blue: 0.16, alpha: 1) }
+        bubble.layer?.backgroundColor = bg.cgColor
+        bubble.layer?.borderWidth = isUser ? 0 : 1
+        bubble.layer?.borderColor = NSColor.white.withAlphaComponent(0.08).cgColor
+        addSubview(bubble)
+        textLabel.translatesAutoresizingMaskIntoConstraints = false
+        textLabel.maximumNumberOfLines = 0
+        textLabel.isSelectable = true
+        textLabel.drawsBackground = false
+        textLabel.isBordered = false
+        textLabel.lineBreakMode = .byWordWrapping
+        textLabel.font = isTool ? NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular) : NSFont.systemFont(ofSize: 13.5)
+        textLabel.textColor = isUser ? .white : (kind == "thought" ? WMTheme.muted : WMTheme.text)
+        bubble.addSubview(textLabel)
+        var constraints: [NSLayoutConstraint] = [
+            textLabel.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: 13),
+            textLabel.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -13),
+            textLabel.topAnchor.constraint(equalTo: bubble.topAnchor, constant: 9),
+            textLabel.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -9),
+            bubble.topAnchor.constraint(equalTo: topAnchor),
+            bubble.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ]
+        if isUser {
+            constraints += [bubble.trailingAnchor.constraint(equalTo: trailingAnchor), bubble.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 120), bubble.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.78)]
+        } else if isSystem {
+            constraints += [bubble.centerXAnchor.constraint(equalTo: centerXAnchor), bubble.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.8)]
+        } else {
+            constraints += [bubble.leadingAnchor.constraint(equalTo: leadingAnchor, constant: isTool ? 30 : 0), bubble.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -100), bubble.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.82)]
+        }
+        NSLayoutConstraint.activate(constraints)
+        refresh()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func setText(_ value: String) { rawText = value; refresh() }
+    private func refresh() {
+        let isUser = role == "user"
+        let isTool = role == "tool"
+        let isSystem = role == "system"
+        var body = rawText
+        if kind == "thought" { body = "思考 · " + rawText }
+        if isTool { body = "⚙ " + rawText }
+        let display = NSMutableAttributedString(string: body, attributes: [.font: textLabel.font as Any, .foregroundColor: textLabel.textColor as Any])
+        if isSystem { display.addAttribute(.font, value: NSFont.systemFont(ofSize: 11, weight: .medium), range: NSRange(location: 0, length: display.length)) }
+        if kind == "thought" { display.addAttribute(.font, value: NSFont.systemFont(ofSize: 12.5), range: NSRange(location: 0, length: display.length)) }
+        textLabel.attributedStringValue = display
+    }
+}
+
+// MARK: - Agent
+
 final class AgentViewController: NSViewController {
     let model: AppModel
     let device: ServerDevice
@@ -207,18 +282,25 @@ final class AgentViewController: NSViewController {
     private var connected = false
     private var chatMode = false
     private var chatBusy = false
-    private var chatAssistantOpen = false
-    private let agentRow = NSStackView()
+    private let agentStack = NSStackView()
     private let statusLabel = label("未连接", size: 11, weight: .semibold, color: WMTheme.muted)
     private let errorLabel = label("", size: 12, color: WMTheme.red)
+    private let sidebarDeviceLabel = label("", size: 12, color: WMTheme.muted)
     private var closeBtn: NSButton!
+    private var newChatBtn: NSButton!
     private var termBox: NSView!
     private var toolbarView: NSView!
     private var chatBox: NSView!
     private var chatInputBar: NSView!
     private var chatInput: SubmitField!
     private var chatScroll: NSScrollView!
-    private var chatTextView: NSTextView!
+    private var chatDoc: NSView!
+    private var chatStack: NSStackView!
+    private var chatEmpty: NSView!
+    private var welcomeBox: NSView!
+    private var currentAssistantRow: AgentBubbleRow?
+    private var currentThoughtRow: AgentBubbleRow?
+    private var currentToolRow: AgentBubbleRow?
 
     init(model: AppModel, device: ServerDevice, main: MainViewController) {
         self.model = model; self.device = device; self.main = main
@@ -234,19 +316,53 @@ final class AgentViewController: NSViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        buildSidebar()
+        buildMain()
+        setChatMode(false)
+        wireTerminalBridge()
+    }
+
+    private func buildSidebar() {
+        let side = NSView()
+        side.wantsLayer = true
+        side.layer?.backgroundColor = NSColor(red: 0.055, green: 0.072, blue: 0.095, alpha: 1).cgColor
+        side.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(side)
+        let top = hstack([label("⌘", size: 17, weight: .bold, color: WMTheme.cyan), vstack([label("WarpMesh Agent", size: 14, weight: .bold), label("远端引擎 · 自制桌面壳", size: 10, color: WMTheme.muted)], spacing: 1)], spacing: 8)
+        let agentTitle = hstack([label("AGENT 引擎", size: 10, weight: .semibold, color: WMTheme.muted), spacer(), label("E2EE", size: 9, weight: .semibold, color: WMTheme.green)], spacing: 4)
+        agentStack.orientation = .vertical
+        agentStack.alignment = .leading
+        agentStack.spacing = 8
+        agentStack.translatesAutoresizingMaskIntoConstraints = false
+        let hint = label("DSH 使用结构化对话（ACP）。\nCodex 使用终端（PTY）兼容模式。\n引擎与密钥都留在本机节点。", size: 10.5, color: WMTheme.muted)
+        hint.maximumNumberOfLines = 3
+        let stack = vstack([top, label(device.name, size: 12, weight: .semibold), sidebarDeviceLabel, vstack([agentTitle, agentStack], spacing: 8), spacer(), hint], spacing: 10)
+        side.addSubview(stack)
+        NSLayoutConstraint.activate([
+            side.leadingAnchor.constraint(equalTo: view.leadingAnchor), side.topAnchor.constraint(equalTo: view.topAnchor), side.bottomAnchor.constraint(equalTo: view.bottomAnchor), side.widthAnchor.constraint(equalToConstant: 236),
+            stack.leadingAnchor.constraint(equalTo: side.leadingAnchor, constant: 16), stack.trailingAnchor.constraint(equalTo: side.trailingAnchor, constant: -16), stack.topAnchor.constraint(equalTo: side.topAnchor, constant: 18), stack.bottomAnchor.constraint(equalTo: side.bottomAnchor, constant: -18), stack.widthAnchor.constraint(equalToConstant: 204),
+        ])
+        sidebarDeviceLabel.stringValue = device.online ? "● 设备在线" : "○ 设备离线"
+    }
+
+    private func buildMain() {
+        let mainView = NSView()
+        mainView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(mainView)
+        NSLayoutConstraint.activate([
+            mainView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 236), mainView.trailingAnchor.constraint(equalTo: view.trailingAnchor), mainView.topAnchor.constraint(equalTo: view.topAnchor), mainView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
         let back = ClosureButton(title: "‹ 返回") { [weak self] in guard let self else { return }; self.main?.showDeviceDetail(self.device) }
-        let header = hstack([back, vstack([label("\(device.name) · Agent", size: 16, weight: .semibold), label("DSH 对话页面 · Codex 终端会话 · 引擎运行在远端电脑", size: 11, color: WMTheme.muted)], spacing: 2), spacer(), statusLabel], spacing: 10)
+        let avatar = NSView(); avatar.wantsLayer = true; avatar.layer?.backgroundColor = WMTheme.cyan.withAlphaComponent(0.16).cgColor; avatar.layer?.cornerRadius = 12; avatar.translatesAutoresizingMaskIntoConstraints = false; avatar.widthAnchor.constraint(equalToConstant: 36).isActive = true; avatar.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        let glyph = NSTextField(labelWithString: "✦"); glyph.font = NSFont.systemFont(ofSize: 18); glyph.textColor = WMTheme.cyan; glyph.translatesAutoresizingMaskIntoConstraints = false; avatar.addSubview(glyph); NSLayoutConstraint.activate([glyph.centerXAnchor.constraint(equalTo: avatar.centerXAnchor), glyph.centerYAnchor.constraint(equalTo: avatar.centerYAnchor)])
+        let header = hstack([back, avatar, vstack([label("\(device.name) · Agent", size: 16, weight: .bold), label("桌面工作台 · DSH 对话 / Codex 终端", size: 11, color: WMTheme.muted)], spacing: 2), spacer(), statusLabel], spacing: 10)
         errorLabel.maximumNumberOfLines = 3
         errorLabel.isHidden = true
-        agentRow.orientation = .horizontal
-        agentRow.spacing = 8
-        agentRow.translatesAutoresizingMaskIntoConstraints = false
         closeBtn = ClosureButton(title: "结束会话") { [weak self] in self?.closeAgent() }
         closeBtn.isHidden = true
-        let clear = ClosureButton(title: "清屏") { [weak self] in self?.bridge.reset() }
-        let agentBar = hstack([agentRow, spacer(), clear, closeBtn], spacing: 8)
+        newChatBtn = ClosureButton(title: "＋ 新对话") { [weak self] in self?.newConversation() }
+        newChatBtn.isHidden = true
 
-        // PTY terminal mode (Codex / compatibility)
         bridge.terminalView.translatesAutoresizingMaskIntoConstraints = false
         termBox = NSView()
         termBox.wantsLayer = true
@@ -256,22 +372,16 @@ final class AgentViewController: NSViewController {
         termBox.layer?.borderWidth = 1
         termBox.translatesAutoresizingMaskIntoConstraints = false
         termBox.addSubview(bridge.terminalView)
-        let emptyHint = label("选择一个 Agent 开始会话。DSH 使用对话页面；Codex 使用 PTY 终端。", size: 12, color: WMTheme.muted)
+        let emptyHint = label("Codex 使用 PTY 终端兼容模式。", size: 12, color: WMTheme.muted)
         emptyHint.alignment = .center
         emptyHint.translatesAutoresizingMaskIntoConstraints = false
-        termBox.addSubview(emptyHint)
-        emptyHint.tag = 201
+        termBox.addSubview(emptyHint); emptyHint.tag = 201
         NSLayoutConstraint.activate([
-            bridge.terminalView.leadingAnchor.constraint(equalTo: termBox.leadingAnchor, constant: 4),
-            bridge.terminalView.trailingAnchor.constraint(equalTo: termBox.trailingAnchor, constant: -4),
-            bridge.terminalView.topAnchor.constraint(equalTo: termBox.topAnchor, constant: 4),
-            bridge.terminalView.bottomAnchor.constraint(equalTo: termBox.bottomAnchor, constant: -4),
-            emptyHint.centerXAnchor.constraint(equalTo: termBox.centerXAnchor),
-            emptyHint.centerYAnchor.constraint(equalTo: termBox.centerYAnchor),
+            bridge.terminalView.leadingAnchor.constraint(equalTo: termBox.leadingAnchor, constant: 4), bridge.terminalView.trailingAnchor.constraint(equalTo: termBox.trailingAnchor, constant: -4), bridge.terminalView.topAnchor.constraint(equalTo: termBox.topAnchor, constant: 4), bridge.terminalView.bottomAnchor.constraint(equalTo: termBox.bottomAnchor, constant: -4),
+            emptyHint.centerXAnchor.constraint(equalTo: termBox.centerXAnchor), emptyHint.centerYAnchor.constraint(equalTo: termBox.centerYAnchor),
         ])
         toolbarView = makeTerminalToolbar(bridge, onInterrupt: { [weak self] in self?.interrupt() })
 
-        // ACP chat mode (DSH)
         chatBox = NSView()
         chatBox.translatesAutoresizingMaskIntoConstraints = false
         chatBox.wantsLayer = true
@@ -284,50 +394,74 @@ final class AgentViewController: NSViewController {
         chatScroll.hasVerticalScroller = true
         chatScroll.autohidesScrollers = true
         chatScroll.translatesAutoresizingMaskIntoConstraints = false
-        chatTextView = NSTextView()
-        chatTextView.isEditable = false
-        chatTextView.isSelectable = true
-        chatTextView.drawsBackground = false
-        chatTextView.textColor = WMTheme.text
-        chatTextView.font = NSFont.systemFont(ofSize: 13)
-        chatTextView.textContainerInset = NSSize(width: 16, height: 14)
-        chatTextView.isVerticallyResizable = true
-        chatTextView.isHorizontallyResizable = false
-        chatTextView.autoresizingMask = [.width]
-        chatTextView.textContainer?.widthTracksTextView = true
-        chatScroll.documentView = chatTextView
         chatBox.addSubview(chatScroll)
+        chatDoc = NSView()
+        chatDoc.translatesAutoresizingMaskIntoConstraints = false
+        chatScroll.documentView = chatDoc
+        chatStack = NSStackView()
+        chatStack.orientation = .vertical
+        chatStack.alignment = .leading
+        chatStack.spacing = 10
+        chatStack.translatesAutoresizingMaskIntoConstraints = false
+        chatDoc.addSubview(chatStack)
         NSLayoutConstraint.activate([
-            chatScroll.leadingAnchor.constraint(equalTo: chatBox.leadingAnchor),
-            chatScroll.trailingAnchor.constraint(equalTo: chatBox.trailingAnchor),
-            chatScroll.topAnchor.constraint(equalTo: chatBox.topAnchor),
-            chatScroll.bottomAnchor.constraint(equalTo: chatBox.bottomAnchor),
+            chatScroll.leadingAnchor.constraint(equalTo: chatBox.leadingAnchor), chatScroll.trailingAnchor.constraint(equalTo: chatBox.trailingAnchor), chatScroll.topAnchor.constraint(equalTo: chatBox.topAnchor), chatScroll.bottomAnchor.constraint(equalTo: chatBox.bottomAnchor),
+            chatDoc.widthAnchor.constraint(equalTo: chatScroll.contentView.widthAnchor), chatDoc.topAnchor.constraint(equalTo: chatScroll.contentView.topAnchor), chatDoc.heightAnchor.constraint(greaterThanOrEqualTo: chatScroll.contentView.heightAnchor),
+            chatStack.leadingAnchor.constraint(equalTo: chatDoc.leadingAnchor, constant: 18), chatStack.trailingAnchor.constraint(equalTo: chatDoc.trailingAnchor, constant: -18), chatStack.topAnchor.constraint(equalTo: chatDoc.topAnchor, constant: 16), chatStack.bottomAnchor.constraint(equalTo: chatDoc.bottomAnchor, constant: -16),
         ])
-        chatInput = SubmitField()
-        chatInput.placeholderString = "给 DSH 发消息，例如：分析当前项目结构"
-        chatInput.font = NSFont.systemFont(ofSize: 13)
-        chatInput.translatesAutoresizingMaskIntoConstraints = false
-        chatInput.heightAnchor.constraint(equalToConstant: 34).isActive = true
-        chatInput.onSubmit = { [weak self] in self?.sendPrompt() }
-        let send = ClosureButton(title: "发送") { [weak self] in self?.sendPrompt() }
-        chatInputBar = hstack([chatInput, send], spacing: 8)
+        // Empty state card with desktop suggestion buttons
+        chatEmpty = NSView(); chatEmpty.translatesAutoresizingMaskIntoConstraints = false
+        let heroIcon = label("✦", size: 30, color: WMTheme.cyan)
+        let heroTitle = label("和远端 DSH 开始一段对话", size: 20, weight: .bold)
+        let heroText = label("引擎运行在 \(device.name) 上，手机与桌面端只负责展示和输入。\n每个 prompt 与回复都经节点端 E2EE 通道加密。", size: 12, color: WMTheme.muted)
+        heroText.alignment = .center
+        let s1 = ClosureButton(title: "分析当前项目结构") { [weak self] in self?.sendPrompt("分析当前项目结构") }
+        let s2 = ClosureButton(title: "检查最近的代码改动") { [weak self] in self?.sendPrompt("检查最近的代码改动，并指出潜在问题") }
+        let s3 = ClosureButton(title: "帮我排查一个报错") { [weak self] in self?.sendPrompt("帮我排查当前项目里的一个报错，先给出排查步骤") }
+        let suggestions = hstack([s1, s2, s3], spacing: 8)
+        let hero = vstack([heroIcon, heroTitle, heroText, suggestions], spacing: 10)
+        hero.alignment = .centerX
+        chatEmpty.addSubview(hero); hero.translatesAutoresizingMaskIntoConstraints = false
+        chatBox.addSubview(chatEmpty)
+        NSLayoutConstraint.activate([
+            chatEmpty.centerXAnchor.constraint(equalTo: chatBox.centerXAnchor), chatEmpty.centerYAnchor.constraint(equalTo: chatBox.centerYAnchor), chatEmpty.leadingAnchor.constraint(greaterThanOrEqualTo: chatBox.leadingAnchor, constant: 24), chatEmpty.trailingAnchor.constraint(lessThanOrEqualTo: chatBox.trailingAnchor, constant: -24),
+            hero.leadingAnchor.constraint(equalTo: chatEmpty.leadingAnchor), hero.trailingAnchor.constraint(equalTo: chatEmpty.trailingAnchor), hero.topAnchor.constraint(equalTo: chatEmpty.topAnchor), hero.bottomAnchor.constraint(equalTo: chatEmpty.bottomAnchor),
+        ])
 
-        let stack = vstack([header, errorLabel, agentBar, termBox, toolbarView, chatBox, chatInputBar], spacing: 8)
-        view.addSubview(stack)
+        welcomeBox = NSView()
+        welcomeBox.translatesAutoresizingMaskIntoConstraints = false
+        let wIcon = label("✦", size: 30, color: WMTheme.cyan)
+        let wTitle = label("选择一个 Agent 引擎开始", size: 21, weight: .bold)
+        let wText = label("DSH · 对话页面（ACP 结构化协议）\nCodex · 终端会话（PTY 兼容模式）\n引擎运行在 \(device.name)，输入与输出均走节点 E2EE 通道。", size: 12.5, color: WMTheme.muted)
+        wText.alignment = .center
+        wText.maximumNumberOfLines = 4
+        let wStack = vstack([wIcon, wTitle, wText], spacing: 10)
+        wStack.alignment = .centerX
+        welcomeBox.addSubview(wStack); wStack.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -18),
-            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 16),
-            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -16),
-            agentBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            termBox.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            termBox.heightAnchor.constraint(greaterThanOrEqualToConstant: 300),
-            toolbarView.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            chatBox.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            chatBox.heightAnchor.constraint(greaterThanOrEqualToConstant: 300),
-            chatInputBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            wStack.centerXAnchor.constraint(equalTo: welcomeBox.centerXAnchor), wStack.centerYAnchor.constraint(equalTo: welcomeBox.centerYAnchor),
+            wStack.leadingAnchor.constraint(greaterThanOrEqualTo: welcomeBox.leadingAnchor, constant: 24), wStack.trailingAnchor.constraint(lessThanOrEqualTo: welcomeBox.trailingAnchor, constant: -24),
         ])
-        setChatMode(false, hideTerminal: true)
+
+        chatInput = SubmitField()
+        chatInput.placeholderString = "给 DSH 发消息…  Enter 发送 / Shift+Enter 换行"
+        chatInput.font = NSFont.systemFont(ofSize: 13.5)
+        chatInput.translatesAutoresizingMaskIntoConstraints = false
+        chatInput.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        chatInput.onSubmit = { [weak self] in self?.sendPrompt() }
+        let send = ClosureButton(title: "发送 ↑") { [weak self] in self?.sendPrompt() }
+        chatInputBar = hstack([chatInput, send, closeBtn], spacing: 8)
+
+        let stack = vstack([header, errorLabel, welcomeBox, termBox, toolbarView, chatBox, newChatBtn, chatInputBar], spacing: 10)
+        mainView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: mainView.leadingAnchor, constant: 20), stack.trailingAnchor.constraint(equalTo: mainView.trailingAnchor, constant: -20), stack.topAnchor.constraint(equalTo: mainView.topAnchor, constant: 16), stack.bottomAnchor.constraint(equalTo: mainView.bottomAnchor, constant: -18),
+            welcomeBox.widthAnchor.constraint(equalTo: stack.widthAnchor), welcomeBox.heightAnchor.constraint(greaterThanOrEqualToConstant: 280),
+            termBox.widthAnchor.constraint(equalTo: stack.widthAnchor), termBox.heightAnchor.constraint(greaterThanOrEqualToConstant: 280), toolbarView.widthAnchor.constraint(equalTo: stack.widthAnchor), chatBox.widthAnchor.constraint(equalTo: stack.widthAnchor), chatBox.heightAnchor.constraint(greaterThanOrEqualToConstant: 280), chatInputBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
+        ])
+    }
+
+    private func wireTerminalBridge() {
         bridge.onInput = { [weak self] data in
             let text = String(decoding: data, as: UTF8.self)
             guard let self, !self.chatMode else { return }
@@ -345,21 +479,41 @@ final class AgentViewController: NSViewController {
 
     private func setChatMode(_ on: Bool, hideTerminal: Bool = false) {
         chatMode = on
-        termBox.isHidden = hideTerminal || on
-        toolbarView.isHidden = hideTerminal || on
-        chatBox.isHidden = !on
-        chatInputBar.isHidden = !on
+        let idle = activeAgent == nil && !on
+        welcomeBox.isHidden = !idle
+        termBox.isHidden = idle || on
+        toolbarView.isHidden = idle || on
+        chatBox.isHidden = idle || !on
+        chatInputBar.isHidden = idle || !on
+        newChatBtn.isHidden = idle || !on
         chatInput.isEnabled = on && running && !chatBusy
-        if !on && !hideTerminal { termBox.isHidden = false; toolbarView.isHidden = false }
+        closeBtn.isHidden = !(running || starting)
     }
 
-    private func appendChat(_ text: String, color: NSColor = WMTheme.text, bold: Bool = false, mono: Bool = false) {
-        guard !text.isEmpty else { return }
-        let font = mono ? NSFont.monospacedSystemFont(ofSize: 12, weight: bold ? .semibold : .regular) : NSFont.systemFont(ofSize: 13, weight: bold ? .semibold : .regular)
-        let attr = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+    private func clearChat() {
+        for v in chatStack.arrangedSubviews { chatStack.removeArrangedSubview(v); v.removeFromSuperview() }
+        currentAssistantRow = nil; currentThoughtRow = nil; currentToolRow = nil
+        chatEmpty.isHidden = false
+    }
+
+    private func addRow(role: String, text: String, kind: String = "text") -> AgentBubbleRow {
+        let row = AgentBubbleRow(role: role, text: text, kind: kind)
+        chatStack.addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: chatStack.widthAnchor).isActive = true
+        chatEmpty.isHidden = true
+        layoutChat()
+        return row
+    }
+
+    private func layoutChat() {
         DispatchQueue.main.async { [weak self] in
-            self?.chatTextView.textStorage?.append(attr)
-            self?.chatTextView.scrollToEndOfDocument(nil)
+            guard let self else { return }
+            self.view.layoutSubtreeIfNeeded()
+            let height = self.chatDoc.frame.height
+            let visible = self.chatScroll.contentView.bounds.height
+            let y = max(0, height - visible)
+            self.chatScroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+            self.chatScroll.reflectScrolledClipView(self.chatScroll.contentView)
         }
     }
 
@@ -393,13 +547,11 @@ final class AgentViewController: NSViewController {
                     self.starting = false; self.running = true
                     let kind = (obj["agentKind"] as? String) ?? "pty"
                     if kind == "acp" {
-                        self.chatBusy = false; self.chatAssistantOpen = false
-                        self.chatTextView.string = ""
-                        self.appendChat("● 已连接 \(self.activeAgent?.name ?? "DSH") · 远端 ACP 引擎\n", color: WMTheme.green, bold: true)
+                        self.chatBusy = false
+                        self.clearChat()
+                        _ = self.addRow(role: "system", text: "已连接 \(self.activeAgent?.name ?? "DSH") · 远端 ACP 引擎")
                         self.setChatMode(true)
-                    } else {
-                        self.setChatMode(false)
-                    }
+                    } else { self.setChatMode(false) }
                     self.updateStatus()
                 case "agent:message":
                     if let data = openSessionData(self.e2ee, obj) { self.handleAgentMessage(data) }
@@ -407,7 +559,7 @@ final class AgentViewController: NSViewController {
                     if let data = openSessionData(self.e2ee, obj) { self.bridge.feed(data) }
                 case "agent:exit":
                     self.running = false; self.starting = false; self.chatBusy = false
-                    if self.chatMode { self.appendChat("\n— 会话已结束 —\n", color: WMTheme.muted) } else { self.bridge.feed("\r\n[进程已退出]\r\n") }
+                    if self.chatMode { _ = self.addRow(role: "system", text: "会话已结束") } else { self.bridge.feed("\r\n[进程已退出]\r\n") }
                     self.activeAgent = nil
                     self.chatInput.isEnabled = false
                     self.updateStatus()
@@ -423,8 +575,7 @@ final class AgentViewController: NSViewController {
                 self?.connected = false; self?.running = false; self?.starting = false; self?.chatBusy = false
                 self?.updateStatus()
             }
-            c.connect()
-            connected = true
+            c.connect(); connected = true
             updateStatus()
             c.sendJSON(["type": "agent:list", "sessionId": ""])
         } catch {
@@ -439,41 +590,48 @@ final class AgentViewController: NSViewController {
         switch kind {
         case "agent_message_chunk":
             let chunk = obj["text"] as? String ?? ""
-            if !self.chatAssistantOpen { self.appendChat("\nDSH  ", color: WMTheme.cyan, bold: true); self.chatAssistantOpen = true }
-            self.appendChat(chunk, color: WMTheme.text)
+            if currentAssistantRow == nil { currentAssistantRow = addRow(role: "assistant", text: "", kind: "text") }
+            currentAssistantRow?.setText((currentAssistantRow?.rawText ?? "") + chunk); layoutChat()
         case "agent_thought_chunk":
             let chunk = obj["text"] as? String ?? ""
-            if !self.chatAssistantOpen { self.appendChat("\n思考  ", color: WMTheme.muted, bold: true) ; self.chatAssistantOpen = true }
-            self.appendChat(chunk, color: WMTheme.muted)
+            if currentThoughtRow == nil { currentThoughtRow = addRow(role: "assistant", text: "", kind: "thought") }
+            currentThoughtRow?.setText((currentThoughtRow?.rawText ?? "") + chunk); layoutChat()
         case "tool_call", "tool_call_update":
-            let title = obj["title"] as? String ?? "工具调用"
-            let status = obj["status"] as? String ?? ""
-            self.appendChat("\n[工具] \(title)\(status.isEmpty ? "" : " · \(status)")", color: WMTheme.muted, mono: true)
+            let title = obj["title"] as? String ?? "工具调用"; let status = obj["status"] as? String ?? ""
+            let text = title + (status.isEmpty ? "" : " · \(status)")
+            if currentToolRow != nil && currentToolRow?.rawText == text { break }
+            if currentToolRow == nil || status == "completed" { currentToolRow = addRow(role: "tool", text: text, kind: "tool") } else { currentToolRow?.setText(text) }
+            layoutChat()
         case "done":
-            self.chatBusy = false; self.chatAssistantOpen = false
-            self.appendChat("\n", color: WMTheme.text)
-            self.chatInput.isEnabled = self.running
-            self.updateStatus()
+            chatBusy = false; currentAssistantRow = nil; currentThoughtRow = nil; currentToolRow = nil
+            chatInput.isEnabled = running
+            updateStatus()
         case "error":
-            self.chatBusy = false; self.chatAssistantOpen = false
-            self.appendChat("\n[错误] \(obj["error"] as? String ?? "未知错误")\n", color: WMTheme.red)
-            self.chatInput.isEnabled = self.running
+            chatBusy = false; currentAssistantRow = nil; currentThoughtRow = nil; currentToolRow = nil
+            _ = addRow(role: "system", text: obj["error"] as? String ?? "Agent 返回错误")
+            chatInput.isEnabled = running
         default: break
         }
     }
 
-    private func sendPrompt() {
-        guard chatMode, running, !chatBusy, let text = chatInput.stringValue.nilIfBlank else { return }
-        chatInput.stringValue = ""
+    private func sendPrompt(_ preset: String = "") {
+        guard chatMode, running, !chatBusy else { return }
+        let text: String
+        if !preset.isEmpty { text = preset } else { guard let v = chatInput.stringValue.nilIfBlank else { return }; text = v; chatInput.stringValue = "" }
         chatBusy = true
-        chatAssistantOpen = false
-        appendChat("\n你  ", color: WMTheme.muted, bold: true)
-        appendChat(text + "\n", color: WMTheme.text)
+        currentAssistantRow = nil; currentThoughtRow = nil; currentToolRow = nil
+        _ = addRow(role: "user", text: text)
         var msg: [String: Any] = ["type": "agent:prompt"]
         if let e = e2ee { msg.merge(e.payloadFields(text)) { _, b in b } } else { msg["data"] = text }
         client?.sendJSON(msg)
         chatInput.isEnabled = false
         updateStatus()
+    }
+
+    private func newConversation() {
+        guard chatMode, let agent = activeAgent else { return }
+        closeAgent()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.start(agent) }
     }
 
     private func interrupt() {
@@ -483,15 +641,15 @@ final class AgentViewController: NSViewController {
     }
 
     private func rebuildAgents() {
-        agentRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        agentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for agent in agents {
-            let label = agent.available ? "\(agent.name) · \(agent.kind)" : "\(agent.name) · 不可用"
-            let b = ClosureButton(title: label) { [weak self] in self?.start(agent) }
+            let kindText = agent.kind == "acp" ? "对话 · ACP" : "终端 · PTY"
+            let b = ClosureButton(title: agent.available ? "\(agent.name)  ·  \(kindText)" : "\(agent.name) · 不可用") { [weak self] in self?.start(agent) }
             b.isEnabled = agent.available && !running && !starting
             b.contentTintColor = agent.available ? WMTheme.text : WMTheme.muted
-            agentRow.addArrangedSubview(b)
+            agentStack.addArrangedSubview(b)
         }
-        if agents.isEmpty { agentRow.addArrangedSubview(label(connected ? "该节点未配置 Agent CLI" : "正在读取 Agent 列表…", size: 12, color: WMTheme.muted)) }
+        if agents.isEmpty { agentStack.addArrangedSubview(label(connected ? "该节点未配置 Agent CLI" : "正在读取 Agent 列表…", size: 11, color: WMTheme.muted)) }
         updateStatus()
     }
 
@@ -505,31 +663,30 @@ final class AgentViewController: NSViewController {
             statusLabel.textColor = connected ? WMTheme.green : WMTheme.muted
         }
         closeBtn.isHidden = !(running || starting)
+        newChatBtn.isHidden = !(chatMode && running)
         if let hint = view.viewWithTag(201) { hint.isHidden = activeAgent != nil || chatMode }
-        for b in agentRow.arrangedSubviews { if let btn = b as? NSButton { btn.isEnabled = !running && !starting && btn.contentTintColor != WMTheme.muted } }
+        for b in agentStack.arrangedSubviews { if let btn = b as? NSButton { btn.isEnabled = !running && !starting && btn.contentTintColor != WMTheme.muted } }
         chatInput.isEnabled = chatMode && running && !chatBusy
     }
 
     private func start(_ agent: AgentInfo) {
         guard let client, agent.available, !running, !starting else { return }
-        bridge.reset()
-        activeAgent = agent
-        starting = true
-        errorLabel.isHidden = true
+        bridge.reset(); activeAgent = agent; starting = true; errorLabel.isHidden = true
+        welcomeBox.isHidden = true
         var startMsg: [String: Any] = ["type": "agent:start", "agentId": agent.id, "path": "", "cols": 110, "rows": 32]
         if let e = e2ee { startMsg["e2eePub"] = e.publicKey }
-        client.sendJSON(startMsg)
-        updateStatus()
+        client.sendJSON(startMsg); updateStatus()
     }
 
     private func closeAgent() {
         client?.sendJSON(["type": "agent:close"])
-        running = false; starting = false; chatBusy = false; activeAgent = nil; chatAssistantOpen = false
-        setChatMode(false)
+        running = false; starting = false; chatBusy = false; activeAgent = nil
+        clearChat(); setChatMode(false)
         if let hint = view.viewWithTag(201) { hint.isHidden = false }
         updateStatus()
     }
 }
+
 
 extension String {
     var nilIfBlank: String? { let t = trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t }

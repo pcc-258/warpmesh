@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-25 14:30 CST
+> **最后更新：** 2026-12-25 15:11 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,11 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-25 15:10 PC 桌面端 Agent UI 自适应重设计
+
+- 原生 Mac Agent 页面改为桌面布局：左侧 236px 引擎侧栏（设备状态、Codex 终端 · PTY / DSH 对话 · ACP、E2EE 标记、说明），右侧主工作区；空闲时显示欢迎页，DSH 对话采用气泡行（用户右对齐、助手左对齐、思考灰斜体、工具 mono 条）、建议 prompt、Enter 发送输入栏、新对话/结束会话；Codex 仍为 PTY 终端兼容模式；实机截图验证欢迎页。
+- 新版 v1.2.0 Release：三架构 split APK、Windows 包、最新 macOS zip 已上传；VPS 同步，latest-release 返回 v1.2.0（assets 8，DMG 排队后补齐）。
 
 ### 2026-12-25 14:30 DSH ACP 对话页 + Codex/Flutter/Native 客户端 + APK 三架构拆分
 
