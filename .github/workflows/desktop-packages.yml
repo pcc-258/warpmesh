@@ -83,7 +83,9 @@ jobs:
             }
             Click-At 530 318
             Start-Sleep -Milliseconds 300
-            [System.Windows.Forms.SendKeys]::SendWait('^a')
+            [System.Windows.Forms.SendKeys]::SendWait('{HOME}')
+            for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{DELETE}') }
+            Start-Sleep -Milliseconds 150
             Type-Text 'https://warpmesh.duckdns.org'
             Click-At 530 418
             Start-Sleep -Milliseconds 300
