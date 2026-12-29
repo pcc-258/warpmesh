@@ -231,7 +231,7 @@ class _AgentScreenState extends State<AgentScreen> {
       const SizedBox(height: 16),
       Text('选择一个 Agent 开始', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: scheme.onSurface)),
       const SizedBox(height: 6),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text('运行引擎在远端电脑上，手机只是对话与操作壳子。\nDSH 使用 ACP 结构化对话；Codex 使用 PTY 终端。', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: scheme.onSurfaceVariant))),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text('运行引擎在远端电脑上，手机只是对话与操作壳子。\nDSH 使用 ACP 工作区/会话管理与模型切换；Codex 使用 exec-json 对话。', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.5, color: scheme.onSurfaceVariant))),
     ])));
   }
 
@@ -360,7 +360,7 @@ class _AgentScreenState extends State<AgentScreen> {
     return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
       Container(width: 54, height: 54, decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.primary.withValues(alpha: 0.14)), child: Icon(Icons.auto_awesome_rounded, color: scheme.primary, size: 28)),
       const SizedBox(height: 12),
-      Text('和远端 DSH 对话', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+      Text('和远端 ${_client.activeAgentName ?? 'Agent'} 对话', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurface)),
       const SizedBox(height: 5),
       Text('引擎运行在远端电脑，回复通过 WebRTC 之外的 E2EE 通道传回。', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant, height: 1.45)),
       const SizedBox(height: 16),
