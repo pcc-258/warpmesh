@@ -1,10 +1,39 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-29 11:52 CST
+> **最后更新：** 2026-12-29 18:12 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
 > **实现依据：** [docs/workbench/README.md](docs/workbench/README.md)
+
+---
+
+## 当前验收门禁（2026-12-29 18:12 CST）
+
+- **当前发布版本：** `v1.2.9`
+- **当前最新提交：** `77c5e83`（CI gate commit）+ 本 PROGRESS 提交
+- **CI 调度：** main push 自动跑 CI；feat/workbench 通过 `workflow_dispatch` 串行执行，避免两个同 commit 争抢 macOS arm64 runner 导致 15 分钟排队取消
+- **CI 状态：**
+  - main `77c5e83` run `52496722916`：Required checks 全绿、packaging 通过
+  - feat/workbench `77c5e83` run `52498406223`：全部 success（含 macOS Apple Silicon、packaging、Required checks）
+- **公网入口（外部 web_fetch 验证，非开发网络）：**
+  - `GET https://warpmesh.duckdns.org/api/health` → 200 `{"status":"ok"}`
+  - `GET https://warpmesh.duckdns.org/api/latest-release` → 200 `tag_name: v1.2.9`，10 个资产
+- **模拟器实测：** v1.2.9 arm64 已安装；上传 `upload3_emu.txt` 落盘 Mac 成功；UI 重连仍回到根目录，根因 `file:roots:result` 覆盖 `list(dir)`，已在 `51a77b7` 用 `_pendingListPath` 修复，源码版本已 bump `1.2.10+16`，APK 待 CI 绿后构建
+- **上一验证：** v1.2.3 → v1.2.4 → v1.2.5 应用内自动更新完整走通；v1.2.6 公共 Downloads 下载 200/文件 36B 内容一致；v1.2.7/v1.2.8/v1.2.9 文件上传经 E2EE 落盘 Mac 内容一致
+
+### v1.2.10 验收 checklist
+
+- [x] main `77c5e83` CI 全绿（Lint + govulncheck + Linux/Windows/macOS Intel/macOS Apple Silicon + packaging + Required checks）
+- [x] feat/workbench `77c5e83` workflow_dispatch CI 全绿
+- [x] v1.2.9 Release 资产与 VPS downloads 同步；外部网络 /api/health、/api/latest-release 均 200
+- [ ] v1.2.10 构建（CI 绿后再 bump 构建）并在模拟器验证：上传 → 重连 → 停留原目录 `/tmp/AAA_emu` → 刷新看到新文件；保存截图与 logcat
+- [ ] v1.2.9/v1.2.10 Windows Flutter 重建包启动/登录/Agent/更新冒烟（v1.2.9 Windows zip 已重建，需运行验收）
+- [ ] Android 模拟器 / 原生 macOS / Windows 关键页面 UI 一致性对照证据
+- [ ] 实体 Android 真机：公共 Downloads、上传、自动更新（需真机执行）
+- [ ] PROGRESS 与 timeline/todo 同步；最终证据汇总
+
+**停手条件：** CI 未在 main 与 feat 同时绿前不 bump 版本、不发布；v1.2.10 未经模拟器实测“上传后停留原目录 + 列表刷新”不发布；全部 checklist 勾选并保存证据后才允许把目标标 complete。
 
 ---
 
