@@ -286,6 +286,18 @@ final class AgentViewController: NSViewController {
     private let statusLabel = label("未连接", size: 11, weight: .semibold, color: WMTheme.muted)
     private let errorLabel = label("", size: 12, color: WMTheme.red)
     private let sidebarDeviceLabel = label("", size: 12, color: WMTheme.muted)
+    private var workspacePopup: NSPopUpButton!
+    private var modelPopup: NSPopUpButton!
+    private var sessionStack: NSStackView!
+    private var sessionScroll: NSScrollView!
+    private var newSessionBtn: NSButton!
+    private var refreshSessionsBtn: NSButton!
+    private var remoteSessions: [(id: String, cwd: String)] = []
+    private var workspaces: [String] = []
+    private var selectedWorkspace: String = ""
+    private var activeRemoteSessionId: String?
+    private var activeWorkspace: String?
+    private var configOptions: [[String: Any]] = []
     private var closeBtn: NSButton!
     private var newChatBtn: NSButton!
     private var termBox: NSView!
@@ -328,21 +340,163 @@ final class AgentViewController: NSViewController {
         side.layer?.backgroundColor = NSColor(red: 0.055, green: 0.072, blue: 0.095, alpha: 1).cgColor
         side.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(side)
-        let top = hstack([label("⌘", size: 17, weight: .bold, color: WMTheme.cyan), vstack([label("WarpMesh Agent", size: 14, weight: .bold), label("远端引擎 · 自制桌面壳", size: 10, color: WMTheme.muted)], spacing: 1)], spacing: 8)
+        let top = hstack([label("⌘", size: 17, weight: .bold, color: WMTheme.cyan), vstack([label("WarpMesh Agent", size: 14, weight: .bold), label("桌面工作台 · 远端引擎", size: 10, color: WMTheme.muted)], spacing: 1)], spacing: 8)
         let agentTitle = hstack([label("AGENT 引擎", size: 10, weight: .semibold, color: WMTheme.muted), spacer(), label("E2EE", size: 9, weight: .semibold, color: WMTheme.green)], spacing: 4)
         agentStack.orientation = .vertical
         agentStack.alignment = .leading
-        agentStack.spacing = 8
+        agentStack.spacing = 6
         agentStack.translatesAutoresizingMaskIntoConstraints = false
-        let hint = label("DSH 使用结构化对话（ACP）。\nCodex 使用终端（PTY）兼容模式。\n引擎与密钥都留在本机节点。", size: 10.5, color: WMTheme.muted)
+        workspacePopup = NSPopUpButton(); workspacePopup.translatesAutoresizingMaskIntoConstraints = false; workspacePopup.target = self; workspacePopup.action = #selector(workspaceChanged(_:))
+        modelPopup = NSPopUpButton(); modelPopup.translatesAutoresizingMaskIntoConstraints = false; modelPopup.target = self; modelPopup.action = #selector(modelChanged(_:))
+        newSessionBtn = ClosureButton(title: "＋ 新建会话") { [weak self] in self?.createSession() }
+        refreshSessionsBtn = ClosureButton(title: "刷新会话") { [weak self] in self?.refreshSessions() }
+        sessionStack = NSStackView()
+        sessionStack.orientation = .vertical
+        sessionStack.alignment = .leading
+        sessionStack.spacing = 5
+        sessionStack.translatesAutoresizingMaskIntoConstraints = true
+        sessionScroll = NSScrollView()
+        sessionScroll.drawsBackground = false
+        sessionScroll.hasVerticalScroller = true
+        sessionScroll.autohidesScrollers = true
+        sessionScroll.translatesAutoresizingMaskIntoConstraints = false
+        sessionScroll.documentView = sessionStack
+        let sessionTitle = hstack([label("DSH 工作区与会话", size: 10, weight: .semibold, color: WMTheme.muted), spacer()], spacing: 4)
+        let hint = label("DSH 支持多工作区、历史会话恢复与模型切换。\nCodex 使用对话兼容模式。\n引擎与密钥都留在本机节点。", size: 10.5, color: WMTheme.muted)
         hint.maximumNumberOfLines = 3
-        let stack = vstack([top, label(device.name, size: 12, weight: .semibold), sidebarDeviceLabel, vstack([agentTitle, agentStack], spacing: 8), spacer(), hint], spacing: 10)
+        let stack = vstack([top, label(device.name, size: 12, weight: .semibold), sidebarDeviceLabel, vstack([agentTitle, agentStack], spacing: 6), sessionTitle, workspacePopup, hstack([newSessionBtn, refreshSessionsBtn], spacing: 6), sessionScroll, label("模型", size: 10, weight: .semibold, color: WMTheme.muted), modelPopup, hint], spacing: 8)
         side.addSubview(stack)
         NSLayoutConstraint.activate([
-            side.leadingAnchor.constraint(equalTo: view.leadingAnchor), side.topAnchor.constraint(equalTo: view.topAnchor), side.bottomAnchor.constraint(equalTo: view.bottomAnchor), side.widthAnchor.constraint(equalToConstant: 236),
-            stack.leadingAnchor.constraint(equalTo: side.leadingAnchor, constant: 16), stack.trailingAnchor.constraint(equalTo: side.trailingAnchor, constant: -16), stack.topAnchor.constraint(equalTo: side.topAnchor, constant: 18), stack.bottomAnchor.constraint(equalTo: side.bottomAnchor, constant: -18), stack.widthAnchor.constraint(equalToConstant: 204),
+            side.leadingAnchor.constraint(equalTo: view.leadingAnchor), side.topAnchor.constraint(equalTo: view.topAnchor), side.bottomAnchor.constraint(equalTo: view.bottomAnchor), side.widthAnchor.constraint(equalToConstant: 246),
+            stack.leadingAnchor.constraint(equalTo: side.leadingAnchor, constant: 14), stack.trailingAnchor.constraint(equalTo: side.trailingAnchor, constant: -14), stack.topAnchor.constraint(equalTo: side.topAnchor, constant: 16), stack.bottomAnchor.constraint(equalTo: side.bottomAnchor, constant: -14), stack.widthAnchor.constraint(equalToConstant: 218),
+            workspacePopup.widthAnchor.constraint(equalToConstant: 218), modelPopup.widthAnchor.constraint(equalToConstant: 218),
+            sessionScroll.widthAnchor.constraint(equalToConstant: 218), sessionScroll.heightAnchor.constraint(equalToConstant: 230),
         ])
         sidebarDeviceLabel.stringValue = device.online ? "● 设备在线" : "○ 设备离线"
+    }
+
+    @objc private func workspaceChanged(_ sender: NSPopUpButton) {
+        let idx = sender.indexOfSelectedItem
+        guard idx >= 0 && idx < workspaces.count else { return }
+        selectedWorkspace = workspaces[idx]
+        rebuildSessionRows()
+    }
+
+    @objc private func modelChanged(_ sender: NSPopUpButton) {
+        guard let client, let model = currentModelOption(), let choices = model["choices"] as? [[String: Any]], sender.indexOfSelectedItem >= 0, sender.indexOfSelectedItem < choices.count else { return }
+        guard let value = choices[sender.indexOfSelectedItem]["value"] as? String else { return }
+        client.sendJSON(["type": "agent:config:set", "configId": "model", "configValue": value])
+    }
+
+    private func currentModelOption() -> [String: Any]? {
+        return configOptions.first { ($0["id"] as? String) == "model" }
+    }
+
+    private func baseName(_ path: String) -> String {
+        return path.split(separator: "/").last.map(String.init) ?? path
+    }
+
+    private func rebuildWorkspaceMenu() {
+        workspacePopup.removeAllItems()
+        for ws in workspaces { workspacePopup.addItem(withTitle: baseName(ws)) }
+        if let idx = workspaces.firstIndex(of: selectedWorkspace) { workspacePopup.selectItem(at: idx) }
+        workspacePopup.isEnabled = !workspaces.isEmpty
+    }
+
+    private func rebuildModelMenu() {
+        modelPopup.removeAllItems()
+        guard let model = currentModelOption(), let choices = model["choices"] as? [[String: Any]] else { modelPopup.addItem(withTitle: "模型（选择会话后可用）"); modelPopup.isEnabled = false; return }
+        for c in choices { modelPopup.addItem(withTitle: (c["name"] as? String) ?? (c["value"] as? String) ?? "模型") }
+        if let cur = model["currentValue"] as? String, let idx = choices.firstIndex(where: { ($0["value"] as? String) == cur }) { modelPopup.selectItem(at: idx) }
+        modelPopup.isEnabled = activeRemoteSessionId != nil
+    }
+
+    private func rebuildSessionRows() {
+        sessionStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let filtered = remoteSessions.filter { selectedWorkspace.isEmpty || $0.cwd == selectedWorkspace }
+        if filtered.isEmpty {
+            let empty = label(selectedWorkspace.isEmpty ? "连接后显示历史会话" : "该工作区暂无历史会话", size: 10.5, color: WMTheme.muted)
+            sessionStack.addArrangedSubview(empty)
+        }
+        for sess in filtered {
+            let short = sess.id.count > 12 ? String(sess.id.suffix(10)) : sess.id
+            let open = ClosureButton(title: "\(baseName(sess.cwd)) · \(short)") { [weak self] in self?.resumeSession(sess.id, cwd: sess.cwd) }
+            open.contentTintColor = sess.id == activeRemoteSessionId ? WMTheme.cyan : WMTheme.text
+            let del = ClosureButton(title: "×") { [weak self] in self?.deleteSession(sess.id) }
+            let row = hstack([open, del], spacing: 4)
+            row.translatesAutoresizingMaskIntoConstraints = false
+            sessionStack.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalToConstant: 204).isActive = true
+        }
+        sessionStack.frame = NSRect(x: 0, y: 0, width: 204, height: max(20, sessionStack.fittingSize.height))
+        sessionScroll.reflectScrolledClipView(sessionScroll.contentView)
+    }
+
+    private func createSession() {
+        guard let client, !selectedWorkspace.isEmpty else { return }
+        client.sendJSON(["type": "agent:session:new", "path": selectedWorkspace])
+    }
+    private func refreshSessions() {
+        guard let client, activeAgent?.kind == "acp" else { return }
+        var msg: [String: Any] = ["type": "agent:sessions"]
+        if !selectedWorkspace.isEmpty { msg["path"] = selectedWorkspace }
+        client.sendJSON(msg)
+    }
+    private func resumeSession(_ id: String, cwd: String) {
+        guard let client, !id.isEmpty else { return }
+        client.sendJSON(["type": "agent:session:resume", "remoteSessionId": id, "path": cwd])
+    }
+    private func deleteSession(_ id: String) {
+        guard let client, !id.isEmpty else { return }
+        client.sendJSON(["type": "agent:session:close", "remoteSessionId": id])
+    }
+
+    private func decodeControl(_ obj: [String: Any]) -> [String: Any]? {
+        guard let raw = obj["data"] as? String, let data = Data(base64Encoded: raw), let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return parsed
+    }
+
+    private func applySessionList(_ obj: [String: Any]) {
+        guard let payload = decodeControl(obj) else { return }
+        remoteSessions = []
+        if let raw = payload["sessions"] as? [[String: Any]] {
+            for s in raw {
+                if let id = s["sessionId"] as? String, let cwd = s["cwd"] as? String { remoteSessions.append((id: id, cwd: cwd)) }
+            }
+        }
+        workspaces = (payload["workspaces"] as? [String]) ?? []
+        if let active = payload["activeSessionId"] as? String, !active.isEmpty { activeRemoteSessionId = active }
+        if selectedWorkspace.isEmpty { selectedWorkspace = activeWorkspace ?? workspaces.first ?? "" }
+        workspaces = workspaces.filter { !$0.isEmpty }
+        if workspaces.isEmpty { workspaces = [""] }
+        rebuildWorkspaceMenu(); rebuildModelMenu(); rebuildSessionRows()
+    }
+
+    private func applySessionState(_ obj: [String: Any]) {
+        guard let payload = decodeControl(obj) else { return }
+        if let closed = payload["closed"] as? String {
+            remoteSessions.removeAll { $0.id == closed }
+            if activeRemoteSessionId == closed { activeRemoteSessionId = nil; activeWorkspace = nil; configOptions = [] }
+            rebuildSessionRows(); rebuildModelMenu(); updateStatus(); return
+        }
+        guard let sid = payload["sessionId"] as? String, !sid.isEmpty else { return }
+        let isNew = sid != activeRemoteSessionId
+        activeRemoteSessionId = sid
+        activeWorkspace = payload["cwd"] as? String
+        if let ws = activeWorkspace, !ws.isEmpty { selectedWorkspace = ws; if !workspaces.contains(ws) { workspaces.append(ws); rebuildWorkspaceMenu() } }
+        configOptions = (payload["configOptions"] as? [[String: Any]]) ?? []
+        if !remoteSessions.contains(where: { $0.id == sid }) {
+            remoteSessions.append((id: sid, cwd: activeWorkspace ?? selectedWorkspace))
+        }
+        if isNew {
+            clearChat()
+            _ = addRow(role: "system", text: "会话已就绪 · 工作区 \(baseName(activeWorkspace ?? selectedWorkspace))")
+            chatBusy = false
+            currentAssistantRow = nil; currentThoughtRow = nil; currentToolRow = nil
+        }
+        rebuildModelMenu(); rebuildSessionRows()
+        chatInput.isEnabled = chatMode && running && !chatBusy
+        updateStatus()
     }
 
     private func buildMain() {
@@ -350,7 +504,7 @@ final class AgentViewController: NSViewController {
         mainView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(mainView)
         NSLayoutConstraint.activate([
-            mainView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 236), mainView.trailingAnchor.constraint(equalTo: view.trailingAnchor), mainView.topAnchor.constraint(equalTo: view.topAnchor), mainView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            mainView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 246), mainView.trailingAnchor.constraint(equalTo: view.trailingAnchor), mainView.topAnchor.constraint(equalTo: view.topAnchor), mainView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         let back = ClosureButton(title: "‹ 返回") { [weak self] in guard let self else { return }; self.main?.showDeviceDetail(self.device) }
         let avatar = NSView(); avatar.wantsLayer = true; avatar.layer?.backgroundColor = WMTheme.cyan.withAlphaComponent(0.16).cgColor; avatar.layer?.cornerRadius = 12; avatar.translatesAutoresizingMaskIntoConstraints = false; avatar.widthAnchor.constraint(equalToConstant: 36).isActive = true; avatar.heightAnchor.constraint(equalToConstant: 36).isActive = true
@@ -548,17 +702,32 @@ final class AgentViewController: NSViewController {
                     let kind = (obj["agentKind"] as? String) ?? "pty"
                     if kind == "acp" || kind == "codex-json" {
                         self.chatBusy = false
+                        self.activeRemoteSessionId = nil; self.activeWorkspace = nil
+                        self.configOptions = []
                         self.clearChat()
-                        _ = self.addRow(role: "system", text: "已连接 \(self.activeAgent?.name ?? "DSH") · 远端 ACP 引擎")
                         self.setChatMode(true)
+                        if kind == "acp" {
+                            _ = self.addRow(role: "system", text: "选择工作区，新建或恢复一个 DSH 会话")
+                            self.chatInput.isEnabled = false
+                            c.sendJSON(["type": "agent:sessions", "sessionId": ""])
+                        } else {
+                            _ = self.addRow(role: "system", text: "已连接 \(self.activeAgent?.name ?? "Codex") · 对话模式")
+                            self.chatInput.isEnabled = true
+                        }
+                        self.rebuildModelMenu(); self.rebuildSessionRows()
                     } else { self.setChatMode(false) }
                     self.updateStatus()
+                case "agent:sessions:result":
+                    self.applySessionList(obj)
+                case "agent:session:state":
+                    self.applySessionState(obj)
                 case "agent:message":
                     if let data = openSessionData(self.e2ee, obj) { self.handleAgentMessage(data) }
                 case "agent:output":
                     if let data = openSessionData(self.e2ee, obj) { self.bridge.feed(data) }
                 case "agent:exit":
                     self.running = false; self.starting = false; self.chatBusy = false
+                    self.activeRemoteSessionId = nil; self.activeWorkspace = nil; self.configOptions = []
                     if self.chatMode { _ = self.addRow(role: "system", text: "会话已结束") } else { self.bridge.feed("\r\n[进程已退出]\r\n") }
                     self.activeAgent = nil
                     self.chatInput.isEnabled = false
@@ -616,6 +785,7 @@ final class AgentViewController: NSViewController {
 
     private func sendPrompt(_ preset: String = "") {
         guard chatMode, running, !chatBusy else { return }
+        if activeAgent?.kind == "acp" && activeRemoteSessionId == nil { return }
         let text: String
         if !preset.isEmpty { text = preset } else { guard let v = chatInput.stringValue.nilIfBlank else { return }; text = v; chatInput.stringValue = "" }
         chatBusy = true
@@ -681,7 +851,8 @@ final class AgentViewController: NSViewController {
     private func closeAgent() {
         client?.sendJSON(["type": "agent:close"])
         running = false; starting = false; chatBusy = false; activeAgent = nil
-        clearChat(); setChatMode(false)
+        activeRemoteSessionId = nil; activeWorkspace = nil; configOptions = []; remoteSessions = []
+        clearChat(); rebuildModelMenu(); rebuildSessionRows(); setChatMode(false)
         if let hint = view.viewWithTag(201) { hint.isHidden = false }
         updateStatus()
     }

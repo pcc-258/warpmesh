@@ -1,6 +1,6 @@
 # WarpMesh Workbench — 实时进度
 
-> **最后更新：** 2026-12-25 15:36 CST
+> **最后更新：** 2026-12-29 11:52 CST
 > **当前分支：** `feat/workbench`  
 > **最新提交：** 见 `git log -1`（已同步 `main` 与 `origin/feat/workbench`）  
 > **仓库位置：** `/Users/chencheng.peng/multi-workspace`  
@@ -116,6 +116,12 @@
 - 保留 JPEG `screen-media:frame` 仅作旧节点回退；状态栏改为「WebRTC · H264 直播」。
 - 版本升至 `1.1.0+6`（pubspec 写入 `1.1.0+5`，构建号以文件为准）；已触发 Android APK workflow 验证 flutter_webrtc 编译。
 - 下一步：原生 Mac 客户端无法直接链接 libwebrtc，需改为 H264 解码渲染或引入 WebRTC framework；继续完善 TURN/CI。
+
+### 2026-12-29 11:50 原生 Mac 会话管理 + 手机会话标题/重命名/筛选 + v1.2.3
+
+- 原生 Mac Agent 侧栏新增：工作区下拉、历史会话列表（滚动）、＋新建会话、刷新会话、恢复/删除、模型下拉；ACP `agent:sessions:result` / `agent:session:state` 解析；DSH 必须先选择/新建会话才可发送；Codex 走对话兼容模式；实机重编。
+- 手机 Flutter Agent 抽屉新增：本机会话标题持久化（SharedPreferences `wm.agent.sessionTitles`）、重命名对话框、按所选工作区过滤会话列表。
+- 版本 bump 1.2.3+9；目标发布 v1.2.3（split APK / 最新 macOS zip+DMG / Windows 重建）。
 
 ### 2026-12-25 15:40 手机端会话管理工作区 + Codex 对话 + 窄屏修复
 

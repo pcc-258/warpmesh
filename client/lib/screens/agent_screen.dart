@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xterm/xterm.dart';
 
 import '../core/agent_client.dart';
@@ -26,10 +29,49 @@ class _AgentScreenState extends State<AgentScreen> {
   final _chatScroll = ScrollController();
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _selectedWorkspace;
+  Map<String, String> _sessionTitles = {};
+
+  Future<void> _loadTitles() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('wm.agent.sessionTitles');
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic> && mounted) {
+          setState(() => _sessionTitles = decoded.map((k, v) => MapEntry(k, v.toString())));
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _renameSession(String sid, String fallback) async {
+    final controller = TextEditingController(text: _sessionTitles[sid] ?? fallback);
+    final title = await showDialog<String>(context: context, builder: (c) => AlertDialog(
+      title: const Text('重命名会话'),
+      content: TextField(controller: controller, autofocus: true, maxLength: 40, decoration: const InputDecoration(hintText: '会话标题（仅保存在本机）')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('取消')), FilledButton(onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('保存'))],
+    ));
+    if (title == null) return;
+    setState(() {
+      if (title.isEmpty) { _sessionTitles.remove(sid); } else { _sessionTitles[sid] = title; }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('wm.agent.sessionTitles', jsonEncode(_sessionTitles));
+    } catch (_) {}
+  }
+
+  String _sessionLabel(String sid, String cwd) {
+    final title = _sessionTitles[sid];
+    if (title != null && title.isNotEmpty) return title;
+    final shortId = sid.length > 12 ? sid.substring(sid.length - 10) : sid;
+    return '${_baseName(cwd)} · $shortId';
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadTitles();
     _terminalController = TerminalController();
     _terminal = Terminal(
       maxLines: 10000,
@@ -224,7 +266,7 @@ class _AgentScreenState extends State<AgentScreen> {
     final wsList = <String>[..._client.workspaces];
     if (_client.activeWorkspace != null && !wsList.contains(_client.activeWorkspace)) wsList.add(_client.activeWorkspace!);
     final selectedWs = _selectedWorkspace ?? _client.activeWorkspace ?? (wsList.isNotEmpty ? wsList.first : null);
-    final sessions = _client.remoteSessions;
+    final sessions = _client.remoteSessions.where((s) => selectedWs == null || (s['cwd'] as String? ?? '') == selectedWs).toList();
     Map<String, dynamic>? modelOpt;
     for (final o in _client.configOptions) { if (o['id'] == 'model') { modelOpt = o; break; } }
     final choices = (modelOpt?['choices'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
@@ -253,7 +295,8 @@ class _AgentScreenState extends State<AgentScreen> {
           final cwd = sess['cwd'] as String? ?? '';
           final active = sid == _client.activeRemoteSessionId;
           final shortId = sid.length > 14 ? sid.substring(sid.length - 12) : sid;
-          return Padding(padding: const EdgeInsets.only(bottom: 6), child: InkWell(borderRadius: BorderRadius.circular(10), onTap: () { _client.resumeSession(sid, cwd); Navigator.of(drawerContext).pop(); }, child: Container(padding: const EdgeInsets.fromLTRB(10, 8, 4, 8), decoration: BoxDecoration(color: active ? scheme.primary.withValues(alpha: 0.14) : scheme.surfaceContainerHighest.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(10), border: Border.all(color: active ? scheme.primary.withValues(alpha: 0.5) : scheme.outlineVariant)), child: Row(children: [Icon(Icons.chat_bubble_outline_rounded, size: 15, color: active ? scheme.primary : scheme.onSurfaceVariant), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${_baseName(cwd)} · $shortId', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.onSurface)), Text(cwd, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant))])), IconButton(tooltip: '删除会话', visualDensity: VisualDensity.compact, icon: Icon(Icons.delete_outline_rounded, size: 17, color: scheme.onSurfaceVariant), onPressed: () async { final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('删除这个会话？'), content: Text('DSH 将关闭并删除会话 $shortId。'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除'))])); if (ok == true) _client.closeRemoteSession(sid); })]) )));
+          final label = _sessionLabel(sid, cwd);
+          return Padding(padding: const EdgeInsets.only(bottom: 6), child: InkWell(borderRadius: BorderRadius.circular(10), onTap: () { _client.resumeSession(sid, cwd); Navigator.of(drawerContext).pop(); }, child: Container(padding: const EdgeInsets.fromLTRB(10, 8, 4, 8), decoration: BoxDecoration(color: active ? scheme.primary.withValues(alpha: 0.14) : scheme.surfaceContainerHighest.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(10), border: Border.all(color: active ? scheme.primary.withValues(alpha: 0.5) : scheme.outlineVariant)), child: Row(children: [Icon(Icons.chat_bubble_outline_rounded, size: 15, color: active ? scheme.primary : scheme.onSurfaceVariant), const SizedBox(width: 8), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.onSurface)), Text(cwd, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant))])), IconButton(tooltip: '重命名会话', visualDensity: VisualDensity.compact, icon: Icon(Icons.edit_outlined, size: 16, color: scheme.onSurfaceVariant), onPressed: () => _renameSession(sid, label)), IconButton(tooltip: '删除会话', visualDensity: VisualDensity.compact, icon: Icon(Icons.delete_outline_rounded, size: 17, color: scheme.onSurfaceVariant), onPressed: () async { final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('删除这个会话？'), content: Text('DSH 将关闭并删除会话 $shortId。'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除'))])); if (ok == true) _client.closeRemoteSession(sid); })]) )));
         }),
         if (modelOpt != null) ...[
           const SizedBox(height: 14),
