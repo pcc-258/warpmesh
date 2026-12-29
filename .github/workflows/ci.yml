@@ -72,11 +72,11 @@ jobs:
             artifact: windows-amd64
             exe: '.exe'
           - name: macOS Intel
-            runner: macos-15-intel
+            runner: macos-26-intel
             artifact: darwin-amd64
             exe: ''
           - name: macOS Apple Silicon
-            runner: macos-26
+            runner: macos-latest
             artifact: darwin-arm64
             exe: ''
     defaults:
