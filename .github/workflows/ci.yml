@@ -76,7 +76,7 @@ jobs:
             artifact: darwin-amd64
             exe: ''
           - name: macOS Apple Silicon
-            runner: macos-latest
+            runner: warpmesh-mac
             artifact: darwin-arm64
             exe: ''
     defaults:
