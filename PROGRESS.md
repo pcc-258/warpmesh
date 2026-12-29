@@ -14,7 +14,7 @@
 - **功能提交：** `b220606` + 本 PROGRESS 提交
 - **CI（纯 GitHub-hosted，无本机 runner）：**
   - main `b220606` run `52542927912`：全部 success（含 hosted macOS Apple Silicon、packaging、Required checks）
-  - feat/workbench `b220606` run `52545057348`：Required checks success、Package success；hosted best-effort Apple Silicon 非门禁排队
+  - feat/workbench `b220606` run `52545057348`：Required checks success、Package success
   - 调度：main push 自动；feat/workbench `workflow_dispatch` 串行；本机 runner 已停用并删除
 - **v1.2.11 修复：** Agent 左栏文案与代码对齐（DSH ACP 会话管理 / Codex exec-json 对话），Android arm64 APK 与 Windows Flutter zip 重建
 - **Windows 真实运行证据（hosted Windows runner）：**

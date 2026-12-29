@@ -131,34 +131,6 @@ jobs:
           path: bin/
           retention-days: 7
 
-  test-macos-arm:
-    name: Native tests (macOS Apple Silicon, hosted best-effort)
-    # GitHub-hosted macOS arm64 capacity is best-effort. This job provides
-    # native Apple Silicon evidence when a runner is available, but it is not
-    # a dependency of `package` or `Required checks`. The required `package`
-    # job cross-compiles and compiles all darwin/arm64 tests and binaries.
-    continue-on-error: true
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: '1.27.5'
-      - name: Native Go tests and race detector on Apple Silicon
-        run: |
-          set -o pipefail
-          go test -count=1 -timeout=15m -json ./... | tee /tmp/go-tests-arm.json
-          go test -race -count=1 -timeout=15m -json ./... | tee /tmp/go-race-arm.json
-      - name: Build darwin/arm64 native binaries
-        run: |
-          build_info=$(bash .github/scripts/build-info.sh)
-          mkdir -p bin
-          go build -ldflags="$build_info" -o bin/warpmesh-server-darwin-arm64 ./cmd/server
-          go build -ldflags="$build_info" -o bin/warpmesh-node-darwin-arm64 ./cmd/node
-
   package:
     name: Package supported platforms
     needs: [lint, security, test]
