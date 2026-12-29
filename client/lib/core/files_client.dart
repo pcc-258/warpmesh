@@ -31,6 +31,7 @@ class FilesClient {
   bool loading = false;
   String? error;
   String? currentPath;
+  String? _pendingListPath;
   List<RemoteFileEntry> roots = const [];
   List<RemoteFileEntry> entries = const [];
   bool _disposed = false;
@@ -103,7 +104,9 @@ class FilesClient {
                     .toList(growable: false)
               : const [];
           if (roots.isNotEmpty) {
-            _send({'type': 'file:list', 'path': roots.first.path, if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
+            final target = (_pendingListPath != null && _pendingListPath!.isNotEmpty) ? _pendingListPath! : roots.first.path;
+            _pendingListPath = null;
+            _send({'type': 'file:list', 'path': target, if (_e2ee != null) 'e2eePub': _e2ee!.publicKey});
             loading = true;
           }
         case 'file:list:result':
@@ -158,6 +161,7 @@ class FilesClient {
 
   void list(String path) {
     if (!connected) return;
+    _pendingListPath = path;
     loading = true;
     error = null;
     onChanged();
