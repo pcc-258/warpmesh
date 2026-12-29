@@ -63,7 +63,7 @@ jobs:
             [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
             }
-            "@
+          "@
             [Win32Input]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
             Start-Sleep -Milliseconds 500
             function Click-At([int]$x, [int]$y) {
