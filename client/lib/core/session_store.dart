@@ -34,7 +34,7 @@ class SessionStore {
       token: token,
       username: username,
       role: role,
-      themeMode: prefs.getString(_themeKey) ?? 'system',
+      themeMode: prefs.getString(_themeKey) ?? 'dark',
     );
   }
 

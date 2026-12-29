@@ -21,7 +21,7 @@ class AppController extends ChangeNotifier {
   String? _token;
   String? _error;
   List<ServerDevice> _devices = const [];
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.dark;
 
   bool get initialized => _initialized;
   bool get busy => _busy;
