@@ -73,7 +73,7 @@ jobs:
             artifact: darwin-amd64
             exe: ''
           - name: macOS Apple Silicon
-            runner: macos-14
+            runner: macos-26
             artifact: darwin-arm64
             exe: ''
     defaults:
