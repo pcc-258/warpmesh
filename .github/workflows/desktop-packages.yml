@@ -114,6 +114,14 @@ jobs:
             $bmp3.Save("$PWD/smoke/windows-device-detail.png", [System.Drawing.Imaging.ImageFormat]::Png)
             $g3.Dispose(); $bmp3.Dispose()
             "device_click_attempted=True alive_after_device_click=$((Get-Process -Id $p.Id -ErrorAction SilentlyContinue) -ne $null)" | Tee-Object -Append -FilePath smoke/status.txt
+            Click-At 150 345
+            Start-Sleep -Seconds 6
+            $bmp4 = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $g4 = [System.Drawing.Graphics]::FromImage($bmp4)
+            $g4.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+            $bmp4.Save("$PWD/smoke/windows-agent.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g4.Dispose(); $bmp4.Dispose()
+            "agent_click_attempted=True alive_after_agent_click=$((Get-Process -Id $p.Id -ErrorAction SilentlyContinue) -ne $null)" | Tee-Object -Append -FilePath smoke/status.txt
           }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
