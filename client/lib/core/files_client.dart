@@ -269,6 +269,69 @@ class FilesClient {
     return completer.future;
   }
 
+  Future<void> upload(String dirPath, String name, Uint8List bytes) async {
+    final e2ee = _e2ee ?? await E2EEClient.create(e2eeKey);
+    final ticket = await api.wsTicket(deviceId, 'files');
+    final query = <String, String>{
+      'device': deviceId,
+      'op': 'upload',
+      'name': name,
+      'path': dirPath,
+      'size': '${bytes.length}',
+      if (e2ee != null) 'e2eePub': e2ee.publicKey,
+    };
+    final channel = WebSocketChannel.connect(api.wsUri('/ws/file', query), protocols: [ticket.protocol]);
+    final completer = Completer<void>();
+    StreamSubscription<dynamic>? sub;
+    Timer? timer;
+    void fail(String message) {
+      if (!completer.isCompleted) completer.completeError(ApiException(message));
+    }
+    await channel.ready.timeout(const Duration(seconds: 12));
+    sub = channel.stream.listen((raw) {
+      if (raw is String) {
+        try {
+          final msg = jsonDecode(raw);
+          if (msg is Map<String, dynamic>) {
+            final type = msg['type'] as String? ?? '';
+            if (type == 'file:done') {
+              if (!completer.isCompleted) completer.complete();
+            } else if (type == 'file:error') {
+              fail((msg['error'] as String?) ?? '文件上传失败');
+            }
+          }
+        } catch (_) {
+          fail('文件上传响应格式异常');
+        }
+      }
+    }, onDone: () {
+      if (!completer.isCompleted) fail('文件上传连接已关闭');
+    }, onError: (Object e, StackTrace st) {
+      fail('文件上传连接异常');
+    }, cancelOnError: true);
+    timer = Timer(const Duration(seconds: 120), () => fail('文件上传超时'));
+    try {
+      const chunkSize = 32 * 1024;
+      for (var offset = 0; offset < bytes.length; offset += chunkSize) {
+        final end = offset + chunkSize < bytes.length ? offset + chunkSize : bytes.length;
+        final chunk = Uint8List.sublistView(bytes, offset, end);
+        if (e2ee != null) {
+          final enc = await e2ee.encryptBytes(chunk);
+          if (enc == null) throw const ApiException('文件上传加密失败');
+          channel.sink.add(base64Decode(enc));
+        } else {
+          channel.sink.add(chunk);
+        }
+      }
+      channel.sink.add(jsonEncode({'type': 'file:upload:done'}));
+      await completer.future;
+    } finally {
+      timer.cancel();
+      await sub.cancel();
+      try { await channel.sink.close(); } catch (_) {}
+    }
+  }
+
   Future<void> dispose() async {
     _disposed = true;
     await _subscription?.cancel();

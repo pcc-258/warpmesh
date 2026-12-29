@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api_client.dart';
@@ -25,6 +26,7 @@ class FilesScreen extends StatefulWidget {
 class _FilesScreenState extends State<FilesScreen> {
   late final FilesClient _client;
   final Set<String> _downloading = {};
+  bool _uploading = false;
 
   @override
   void initState() {
@@ -61,6 +63,29 @@ class _FilesScreenState extends State<FilesScreen> {
           .showSnackBar(const SnackBar(content: Text('文件下载失败')));
     } finally {
       if (mounted) setState(() => _downloading.remove(entry.path));
+    }
+  }
+
+  Future<void> _pickAndUpload() async {
+    final dir = _client.currentPath;
+    if (_uploading || dir == null || dir.isEmpty) return;
+    try {
+      final file = await FilePicker.pickFile();
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      setState(() => _uploading = true);
+      await _client.upload(dir, file.name, bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已上传：${file.name}（${bytes.length} B）')));
+      _client.refresh();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('文件上传失败')));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
@@ -127,6 +152,13 @@ class _FilesScreenState extends State<FilesScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: '上传文件到当前目录',
+            onPressed: (_client.connected && !_uploading && (current ?? '').isNotEmpty) ? _pickAndUpload : null,
+            icon: _uploading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.upload_file_rounded),
+          ),
           IconButton(
             tooltip: '刷新',
             onPressed: _client.connected ? _client.refresh : _client.connect,
