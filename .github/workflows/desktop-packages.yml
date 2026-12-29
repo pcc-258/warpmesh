@@ -56,14 +56,14 @@ jobs:
           $g.Dispose(); $bmp.Dispose()
           if ($env:WARPMESH_TEST_PASSWORD) {
             Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class Win32Input {
-  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
-  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-}
-"@
+            using System;
+            using System.Runtime.InteropServices;
+            public class Win32Input {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+            }
+            "@
             [Win32Input]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
             Start-Sleep -Milliseconds 500
             function Click-At([int]$x, [int]$y) {
