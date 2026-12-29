@@ -77,7 +77,11 @@ class _FilesScreenState extends State<FilesScreen> {
       await _client.upload(dir, file.name, bytes);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已上传：${file.name}（${bytes.length} B）')));
-      _client.refresh();
+      if (_client.connected) {
+        _client.refresh();
+      } else {
+        await _client.connect();
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
