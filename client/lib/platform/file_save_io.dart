@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 Future<String> saveDownloadedFile(String name, Uint8List bytes) async {
@@ -10,6 +10,19 @@ Future<String> saveDownloadedFile(String name, Uint8List bytes) async {
   } catch (_) {}
   directory ??= await getApplicationDocumentsDirectory();
   final safeName = name.replaceAll(RegExp(r'[/\\]'), '_');
+  if (Platform.isAndroid) {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final temp = File('${tempDir.path}${Platform.pathSeparator}$safeName');
+      await temp.writeAsBytes(bytes, flush: true);
+      final saved = await const MethodChannel('com.pcc258.warpmesh_workbench/updater')
+          .invokeMethod<String>('saveDownload', {'path': temp.path, 'name': safeName});
+      try { await temp.delete(); } catch (_) {}
+      if (saved != null && saved.isNotEmpty) return saved;
+    } catch (_) {
+      // Fall through to the app-scoped directory if MediaStore is unavailable.
+    }
+  }
   File target = File('${directory.path}${Platform.pathSeparator}$safeName');
   if (await target.exists()) {
     final dot = safeName.lastIndexOf('.');

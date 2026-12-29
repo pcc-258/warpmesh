@@ -1,7 +1,10 @@
 package com.pcc258.warpmesh_workbench
 
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -17,6 +20,57 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
+                if (call.method == "saveDownload") {
+                    val srcPath = call.argument<String>("path")
+                    val displayName = call.argument<String>("name")
+                    if (srcPath.isNullOrEmpty() || displayName.isNullOrEmpty()) {
+                        result.error("bad_path", "source path or name is missing", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val src = File(srcPath)
+                        if (!src.exists()) {
+                            result.error("missing_file", "source file was not found", null)
+                            return@setMethodCallHandler
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val mime = when {
+                                displayName.endsWith(".txt", true) -> "text/plain"
+                                displayName.endsWith(".png", true) -> "image/png"
+                                displayName.endsWith(".jpg", true) || displayName.endsWith(".jpeg", true) -> "image/jpeg"
+                                displayName.endsWith(".pdf", true) -> "application/pdf"
+                                else -> "application/octet-stream"
+                            }
+                            val values = ContentValues().apply {
+                                put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                                put(MediaStore.Downloads.MIME_TYPE, mime)
+                                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                                put(MediaStore.Downloads.IS_PENDING, 1)
+                            }
+                            val resolver = contentResolver
+                            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            if (uri == null) {
+                                result.error("save_failed", "could not create Downloads entry", null)
+                                return@setMethodCallHandler
+                            }
+                            resolver.openOutputStream(uri)?.use { out -> src.inputStream().use { input -> input.copyTo(out) } }
+                            values.clear()
+                            values.put(MediaStore.Downloads.IS_PENDING, 0)
+                            resolver.update(uri, values, null, null)
+                            val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                            result.success("${publicDir.absolutePath}/$displayName")
+                            return@setMethodCallHandler
+                        }
+                        val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                        publicDir.mkdirs()
+                        val dest = File(publicDir, displayName)
+                        src.copyTo(dest, overwrite = true)
+                        result.success(dest.absolutePath)
+                    } catch (error: Exception) {
+                        result.error("save_failed", error.message ?: "Download save failed", null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method == "abi") {
                     result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a")
                     return@setMethodCallHandler
