@@ -31,9 +31,37 @@ jobs:
           Copy-Item -Recurse client/build/windows/x64/runner/Release/* dist/
           Compress-Archive -Path dist/* -DestinationPath warpmesh-windows-x64.zip -Force
           Get-FileHash warpmesh-windows-x64.zip -Algorithm SHA256 | Format-List
+      - name: Smoke launch Windows client
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path smoke | Out-Null
+          $exe = Get-ChildItem -Path dist -Filter 'warpmesh_workbench.exe' -Recurse | Select-Object -First 1
+          if ($null -eq $exe) { throw 'warpmesh_workbench.exe not found in dist' }
+          $workDir = Split-Path $exe.FullName
+          $p = Start-Process -FilePath $exe.FullName -WorkingDirectory $workDir -PassThru
+          Start-Sleep -Seconds 14
+          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if ($null -eq $alive) { throw 'Windows client exited before smoke window check' }
+          $proc = Get-Process -Id $p.Id
+          "process_alive=True pid=$($p.Id) title=$($proc.MainWindowTitle)" | Tee-Object -FilePath smoke/status.txt
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bmp.Save("$PWD/smoke/windows-startup.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: warpmesh-windows-x64
           path: warpmesh-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: warpmesh-windows-smoke
+          path: smoke/
           if-no-files-found: error
           retention-days: 7
