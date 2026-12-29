@@ -2,8 +2,11 @@ name: CI
 
 on:
   pull_request:
+  # Push CI runs on main only. Feature/workbench CI is dispatched serially
+  # after main is green so two identical commits do not compete for the
+  # small GitHub-hosted macOS arm64 runner pool (which cancels queued jobs).
   push:
-    branches: ['**']
+    branches: [main]
   merge_group:
   workflow_dispatch:
   workflow_call:
