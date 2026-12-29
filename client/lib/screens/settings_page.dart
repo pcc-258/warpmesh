@@ -288,7 +288,7 @@ class SettingsPage extends StatelessWidget {
                           dense: true,
                         ),
                         SoftBadge(
-                          label: 'WebRTC 屏幕媒体 · 下一阶段',
+                          label: 'WebRTC 屏幕媒体 · 已启用',
                           icon: Icons.desktop_windows_rounded,
                           dense: true,
                         ),

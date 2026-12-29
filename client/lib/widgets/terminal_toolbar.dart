@@ -141,16 +141,16 @@ class _TermButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       child: TextButton.icon(
         onPressed: onTap,
         style: TextButton.styleFrom(
           minimumSize: const Size(0, 38),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 7),
           foregroundColor: scheme.onSurface,
         ),
         icon: icon == null ? null : Icon(icon, size: 16),
-        label: Text(label, style: const TextStyle(fontSize: 12)),
+        label: Text(label, style: const TextStyle(fontSize: 11.5)),
       ),
     );
   }

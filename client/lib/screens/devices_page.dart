@@ -362,7 +362,7 @@ class _DeviceCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${device.platformAndArch} · ${device.version.isEmpty ? '版本未知' : 'v${device.version}'}',
+                      '${device.platformAndArch} · ${device.version.isEmpty ? '版本未知' : (device.version.startsWith('v') || device.version.startsWith('V') ? device.version : 'v${device.version}')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
