@@ -208,7 +208,7 @@ class _AgentScreenState extends State<AgentScreen> {
           if (_client.connected && _client.agents.isNotEmpty) Text('${_client.agents.length}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
         ]),
         const SizedBox(height: 4),
-        Text('选择远端机器上的 Agent；DSH 使用对话页面，Codex 使用终端会话。', style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant)),
+        Text('选择远端机器上的 Agent；DSH 使用 ACP 会话管理，Codex 使用 exec-json 对话。', style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant)),
         const SizedBox(height: 10),
         if (_client.connecting)
           const Expanded(child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))))
