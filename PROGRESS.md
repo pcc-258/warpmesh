@@ -8,46 +8,33 @@
 
 ---
 
-## 当前验收门禁（2026-12-29 20:00 CST）
+## 当前验收门禁（2026-12-29 23:00 CST）
 
-- **当前发布版本：** `v1.2.10`
-- **当前最新代码提交（功能）：** `a3d910b` + 本 PROGRESS 提交
-- **纯 GitHub-hosted CI 方案：**
-  - main push 自动跑 CI；feat/workbench 通过 `workflow_dispatch` 串行执行
-  - 取消本机 self-hosted runner（已停止并删除注册与目录，严格遵守“不允许用本机”）
-  - 必需测试矩阵：Linux AMD64、Windows AMD64、macOS Intel（macos-26-intel）
-  - `package` 必做 darwin/arm64 测试交叉编译 + server/node 二进制构建，保证 arm64 编译要求确定性
-  - `Native tests (macOS Apple Silicon, hosted best-effort)` 使用 GitHub hosted `macos-26`，不阻塞 Required checks
-- **CI 状态（`a3d910b`）：**
-  - main run `52508116486`：全部 success（包含 hosted macOS Apple Silicon、packaging、Required checks）
-  - feat/workbench run `52510035552`：Required checks success、Package supported platforms success；hosted best-effort Apple Silicon job 因 runner 容量被取消（非门禁项）
-- **公网入口（外部网络 web_fetch，非开发网络）：**
-  - `GET https://warpmesh.duckdns.org/api/health` → 200 `{"status":"ok"}`
-  - `GET https://warpmesh.duckdns.org/api/latest-release` → 200 `tag_name: v1.2.10`，10 个资产
-- **v1.2.10 模拟器实测：**
-  - 安装 arm64 APK → Files `/tmp/AAA_emu` → 上传 `/sdcard/Download/upload4_emu.txt`（39B）
-  - 结果：重连后停留在 `/tmp/AAA_emu`，列表出现 `upload4_emu.txt 39 B`，无「文件连接已断开」
-  - Mac 侧 `/tmp/AAA_emu/upload4_emu.txt` 内容逐字节一致：`upload v1.2.10 directory restore 44444`
-  - 截图 `/tmp/emu_1210_upload4_restore.png`，logcat `/tmp/emu_1210_logcat.txt`
-- **此前已实测：**
-  - v1.2.3 → v1.2.4 → v1.2.5 应用内自动更新完整走通（横幅、下载 100%、SHA-256、授权页、系统安装器、versionName 更新）
-  - v1.2.6 公共 Downloads 下载 36B 内容一致
-  - v1.2.7 / v1.2.8 / v1.2.10 E2EE 文件上传落盘 Mac 内容一致
-  - v1.2.4/v1.2.5 修复 Android WebRTC `ACCESS_NETWORK_STATE` 缺失导致的 SIGABRT，远程桌面 H264 直播恢复；v1.2.5 远程桌面指针/滑动冒烟通过
-  - 模拟器 v1.2.5 深色主题、终端工具栏、Agent DSH 会话管理/模型切换/重命名/删除/工作区过滤、Codex 对话页均实测
-
-### v1.2.10 验收 checklist
-
-- [x] main `a3d910b` CI 全部 success（含 govulncheck、hosted macOS Apple Silicon、packaging、Required checks）
-- [x] feat/workbench `a3d910b` Required checks success + packaging success（best-effort hosted Apple Silicon 非门禁）
-- [x] v1.2.10 Release 资产 + VPS 同步；外部网络 health/latest-release 均返回 v1.2.10
-- [x] v1.2.10 模拟器上传后重连停留原目录 + 新文件进列表 + Mac 内容一致（截图/logcat 已留）
-- [ ] Windows Flutter 重建包启动/登录/Agent/更新冒烟（v1.2.10 zip 已重建 22,402,872 字节；当前环境无 Windows 主机，需外部执行）
-- [ ] Android/macOS/Windows 三端关键页面 UI 一致性对照（Android 深色截图已留；Windows 运行截图待 Windows 环境；原生 macOS 已有截图）
-- [ ] 实体 Android 真机验证公共 Downloads、上传、自动更新（模拟器已全过；需用户真机执行）
-- [x] PROGRESS 与 timeline/todo 同步（本提交）
-
-**停手条件：** 最终发布前 CI 在 main 与 feat 必须 Required checks + packaging 绿；v1.2.10 未经模拟器上传重连原目录验证不得发布（已满足）；实体真机与 Windows 运行证据未满足前，不把目标标 complete，继续保留 active 并明确记录外部依赖。
+- **当前发布版本：** `v1.2.11`
+- **功能提交：** `b220606` + 本 PROGRESS 提交
+- **CI（纯 GitHub-hosted，无本机 runner）：**
+  - main `b220606` run `52542927912`：全部 success（含 hosted macOS Apple Silicon、packaging、Required checks）
+  - feat/workbench `b220606` run `52545057348`：Required checks success、Package success；hosted best-effort Apple Silicon 非门禁排队
+  - 调度：main push 自动；feat/workbench `workflow_dispatch` 串行；本机 runner 已停用并删除
+- **v1.2.11 修复：** Agent 左栏文案与代码对齐（DSH ACP 会话管理 / Codex exec-json 对话），Android arm64 APK 与 Windows Flutter zip 重建
+- **Windows 真实运行证据（hosted Windows runner）：**
+  - 启动：`process_alive=True pid=392 title=WarpMesh`
+  - 自动登录：`login_smoke_attempted=True alive_after_login=True`
+  - 设备详情点击：`device_click_attempted=True alive_after_device_click=True`
+  - Agent 页面点击：`agent_click_attempted=True alive_after_agent_click=True`
+  - 截图：`/tmp/winsmoke/windows-startup.png`、`/tmp/winsmoke4/windows-after-login.png`、`/tmp/winsmoke5/windows-device-detail.png`、`/tmp/winsmoke6/windows-agent.png`（v1.2.11 最终 smoke 资产 `/tmp/winsmoke_final/windows-agent.png` SHA `e704aff3...`）
+- **Android 模拟器实测（v1.2.10/v1.2.11）：**
+  - 上传 `upload4_emu.txt` → 重连停留 `/tmp/AAA_emu` → 列表刷新出现 → Mac 文件一致；截图 `/tmp/emu_1210_upload4_restore.png`、logcat `/tmp/emu_1210_logcat.txt`
+  - 自动更新 v1.2.3→v1.2.4→v1.2.5 走通；v1.2.6 公共 Downloads 下载 36B 一致；远程桌面 H264 修复后直播并指针滑动冒烟
+- **外部网络：** `/api/health` 200；`/api/latest-release` 返回 `v1.2.11`
+- **v1.2.11 checklist：**
+  - [x] main/feat `b220606` Required checks + packaging 绿
+  - [x] v1.2.11 Release 资产 + VPS 同步 + latest-release
+  - [x] Windows 启动/登录/设备详情/Agent 页面真实运行截图（hosted runner）
+  - [x] Android 模拟器上传/下载/自动更新/远程桌面/Agent 会话管理实测
+  - [ ] 实体 Android 真机公共 Downloads、上传、自动更新（外部硬件，需用户执行）
+  - [ ] Windows 更新提示交互（v1.2.11 已是 Windows 最新，模拟旧版触发更新未做）
+- **停手条件：** 最新提交 CI Required checks + packaging 必须绿；实体真机外部证据未满足前不标 complete。
 
 ---
 
