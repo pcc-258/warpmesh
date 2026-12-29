@@ -81,6 +81,7 @@ class _FilesScreenState extends State<FilesScreen> {
         _client.refresh();
       } else {
         await _client.connect();
+        if (_client.connected) _client.list(dir);
       }
     } on ApiException catch (e) {
       if (!mounted) return;
