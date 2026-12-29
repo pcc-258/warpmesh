@@ -73,22 +73,26 @@ jobs:
               [Win32Input]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
               Start-Sleep -Milliseconds 250
             }
-            function Paste-Text([string]$text) {
-              Set-Clipboard -Value $text
-              Start-Sleep -Milliseconds 150
-              [System.Windows.Forms.SendKeys]::SendWait('^a')
-              Start-Sleep -Milliseconds 100
-              [System.Windows.Forms.SendKeys]::SendWait('^v')
-              Start-Sleep -Milliseconds 300
+            function Type-Text([string]$text) {
+              foreach ($ch in $text.ToCharArray()) {
+                $s = [string]$ch
+                if ('+^%~(){}[]'.Contains($ch)) { $s = '{' + $ch + '}' }
+                [System.Windows.Forms.SendKeys]::SendWait($s)
+                Start-Sleep -Milliseconds 25
+              }
             }
             Click-At 530 318
-            Paste-Text 'https://warpmesh.duckdns.org'
+            Start-Sleep -Milliseconds 300
+            [System.Windows.Forms.SendKeys]::SendWait('^a')
+            Type-Text 'https://warpmesh.duckdns.org'
             Click-At 530 418
-            Paste-Text 'admin'
+            Start-Sleep -Milliseconds 300
+            [System.Windows.Forms.SendKeys]::SendWait('^a')
+            Type-Text 'admin'
             Click-At 530 518
-            Set-Clipboard -Value $env:WARPMESH_TEST_PASSWORD
-            Start-Sleep -Milliseconds 200
-            [System.Windows.Forms.SendKeys]::SendWait('^v')
+            Start-Sleep -Milliseconds 300
+            [System.Windows.Forms.SendKeys]::SendWait('^a')
+            Type-Text $env:WARPMESH_TEST_PASSWORD
             Start-Sleep -Milliseconds 400
             Click-At 530 594
             Start-Sleep -Seconds 12
